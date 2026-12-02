@@ -1,10 +1,17 @@
-import { useMocks } from "@/config/env";
+import { useMockAuth, useMocks } from "@/config/env";
 import { apiClient, endpoints, isNotFound } from "@/lib/api";
 import { getSessionToken } from "@/lib/session";
 import { mockOrders } from "@/mocks/orders";
 import type { Address, Order, OrderSummary, PaymentMethod, ReturnReason } from "@/types";
 
 /** Buyer orders. Per-user data: never cached, always called inside <Suspense>. */
+
+/**
+ * Sample orders belong to the sample (mock) buyer only. A buyer signed in through
+ * the real API has no orders until the backend ships its orders endpoints, so they
+ * see the empty state instead of someone else's dummy orders.
+ */
+const sampleOrders = useMockAuth ? mockOrders : [];
 
 function toSummary(order: Order): OrderSummary {
   return {
@@ -19,13 +26,13 @@ function toSummary(order: Order): OrderSummary {
 
 export async function listMyOrders(): Promise<OrderSummary[]> {
   const token = await getSessionToken();
-  if (useMocks) return mockOrders.map(toSummary);
+  if (useMocks) return sampleOrders.map(toSummary);
   return apiClient.get(endpoints.orders, { token });
 }
 
 export async function getMyOrder(orderNumber: string): Promise<Order | null> {
   const token = await getSessionToken();
-  if (useMocks) return mockOrders.find((o) => o.orderNumber === orderNumber) ?? null;
+  if (useMocks) return sampleOrders.find((o) => o.orderNumber === orderNumber) ?? null;
   try {
     return await apiClient.get<Order>(endpoints.order(orderNumber), { token });
   } catch (error) {
