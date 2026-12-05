@@ -12,6 +12,8 @@ type ProductListingProps = {
   searchParams: Promise<SearchParams>;
   /** Fixed scope of the listing, e.g. a collection, category or brand. URL filters are applied on top. */
   scope: Pick<ProductFilters, "collection" | "brand" | "category">;
+  /** The collection comes from tabs above the listing, so it isn't shown as a removable filter. */
+  lockCollection?: boolean;
 };
 
 /**
@@ -19,7 +21,7 @@ type ProductListingProps = {
  * Reads searchParams, so the page renders it inside <Suspense>;
  * the header and layout above stay in the static shell.
  */
-export async function ProductListing({ basePath, searchParams, scope }: ProductListingProps) {
+export async function ProductListing({ basePath, searchParams, scope, lockCollection }: ProductListingProps) {
   const params = await searchParams;
   const filters = { ...parseFilters(params), ...scope };
   const [result, facets] = await Promise.all([listProducts(filters), getProductFacets(filters)]);
@@ -30,7 +32,7 @@ export async function ProductListing({ basePath, searchParams, scope }: ProductL
         <FilterForm facets={facets} params={params} total={result.total} />
       </aside>
       <div>
-        <ActiveFilters basePath={basePath} params={params} />
+        <ActiveFilters basePath={basePath} params={params} lockCollection={lockCollection} />
         {result.items.length === 0 ? (
           <EmptyState
             title="No products found"

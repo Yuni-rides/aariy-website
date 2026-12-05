@@ -24,3 +24,22 @@ export const useMocks = env.dataSource === "mock";
  * set AUTH_SOURCE=api (and API_BASE_URL). Defaults to the data source.
  */
 export const useMockAuth = (process.env.AUTH_SOURCE ?? env.dataSource) === "mock";
+
+/**
+ * The Brands pages (directory, brand page, its tabs and products) can use the real
+ * API while the rest of the catalog is still mocked: set BRANDS_SOURCE=api.
+ */
+export const useMockBrands = (process.env.BRANDS_SOURCE ?? env.dataSource) === "mock";
+
+/**
+ * The collection pages (/collections/all and /collections/<slug>: tabs, heading, products)
+ * can use the real API while the rest of the catalog is still mocked: set COLLECTIONS_SOURCE=api.
+ */
+export const useMockCollections = (process.env.COLLECTIONS_SOURCE ?? env.dataSource) === "mock";
+
+export const storeEnv = {
+  /** PK or US. Sent as ?market= on storefront calls when set; the API defaults to PK. */
+  market: process.env.STORE_MARKET ?? "",
+  /** S3 bucket URL put in front of image keys the API returns without a host (e.g. "sellers/…/logo.png"). */
+  mediaBaseUrl: (process.env.NEXT_PUBLIC_S3_BASE_URL ?? "").replace(/\/$/, ""),
+} as const;

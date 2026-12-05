@@ -33,7 +33,7 @@ export function BrandHero({
           { name: brand.name, href: routes.brand(brand.slug) },
         ]}
       />
-      <div className="relative isolate mt-4 overflow-hidden rounded-panel bg-[#272F39] px-5 pb-6 pt-24 text-white md:px-10 md:pb-9 md:pt-40">
+      <div className="relative isolate mt-4 overflow-hidden rounded-panel bg-[#272F39] px-5 pb-6 pt-36 text-white md:px-10 md:pb-9 md:pt-60">
         {brand.banner && (
           <Image
             src={brand.banner.url}

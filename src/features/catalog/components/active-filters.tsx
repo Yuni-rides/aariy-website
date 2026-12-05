@@ -3,15 +3,26 @@ import { CloseIcon } from "@/components/icons";
 import { toArray } from "@/lib/utils";
 import { PRICE_RANGES, buildQuery, hasActiveFilters, type SearchParams } from "../lib/filters";
 
-/** Removable chips for the current filters. Plain links: no client JS. */
-export function ActiveFilters({ basePath, params }: { basePath: string; params: SearchParams }) {
+/**
+ * Removable chips for the current filters. Plain links: no client JS.
+ * `lockCollection`: the collection is picked by tabs on the page, so it gets no chip and "Clear all" keeps it.
+ */
+export function ActiveFilters({
+  basePath,
+  params,
+  lockCollection = false,
+}: {
+  basePath: string;
+  params: SearchParams;
+  lockCollection?: boolean;
+}) {
   if (!hasActiveFilters(params)) return null;
 
   const sizes = toArray(params.size);
   const price = typeof params.price === "string" ? params.price : undefined;
   const collection = typeof params.collection === "string" ? params.collection : undefined;
   const chips = [
-    ...(collection
+    ...(collection && !lockCollection
       ? [{ label: collection.replace(/-/g, " "), href: basePath + buildQuery(params, { collection: undefined, page: undefined }) }]
       : []),
     ...sizes.map((s) => ({
@@ -22,6 +33,8 @@ export function ActiveFilters({ basePath, params }: { basePath: string; params: 
       ? [{ label: PRICE_RANGES.find((r) => r.value === price)?.label ?? price, href: basePath + buildQuery(params, { price: undefined, page: undefined }) }]
       : []),
   ];
+
+  if (chips.length === 0) return null;
 
   return (
     <div className="mb-6 flex flex-wrap items-center gap-2">
@@ -38,7 +51,7 @@ export function ActiveFilters({ basePath, params }: { basePath: string; params: 
         </Link>
       ))}
       <Link
-        href={basePath + buildQuery({ q: params.q })}
+        href={basePath + buildQuery({ q: params.q, collection: lockCollection ? collection : undefined })}
         scroll={false}
         className="text-xs underline underline-offset-4 hover:text-accent"
       >

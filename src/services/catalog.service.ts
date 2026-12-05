@@ -1,9 +1,16 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { useMocks } from "@/config/env";
+import { useMockBrands, useMockCollections, useMocks } from "@/config/env";
 import { apiClient, cacheTags, endpoints, isNotFound } from "@/lib/api";
 import * as mock from "@/mocks/handlers";
 import { mockCategories } from "@/mocks/categories";
 import { mockCollections } from "@/mocks/collections";
+import {
+  fetchCollection,
+  fetchCollections,
+  fetchProduct,
+  fetchStoreFacets,
+  fetchStoreProducts,
+} from "./storefront-api";
 import type { Category, Collection, Paginated, Product, ProductFacets, ProductFilters, ProductSummary } from "@/types";
 
 /**
@@ -12,12 +19,27 @@ import type { Category, Collection, Paginated, Product, ProductFacets, ProductFi
  * when the backend reports a change.
  *
  * Integration: set NEXT_PUBLIC_DATA_SOURCE=api. Only the `else` branches run.
+ * Brand pages (BRANDS_SOURCE=api) and collection pages (COLLECTIONS_SOURCE=api) can go live first.
  */
+
+/** Whether this listing reads the live storefront API. */
+function isLiveListing(filters: ProductFilters): boolean {
+  if (filters.brand) return !useMockBrands;
+  if (filters.collection) return !useMockCollections;
+  return false;
+}
+
+/** Live products can be opened from a brand page or a collection page. */
+const liveProducts = !useMockBrands || !useMockCollections;
+
+/** Tabs shown above the collection pages while they run on mock data. */
+const MOCK_TAB_SLUGS = ["all", "new-in", "eid-edit", "wedding", "under-5000"];
 
 export async function listProducts(filters: ProductFilters = {}): Promise<Paginated<ProductSummary>> {
   "use cache";
   cacheLife("minutes");
   cacheTag(cacheTags.products);
+  if (isLiveListing(filters)) return fetchStoreProducts(filters);
   if (useMocks) return mock.listProducts(filters);
   return apiClient.get(endpoints.products, {
     query: { ...filters, sizes: filters.sizes },
@@ -28,6 +50,7 @@ export async function getProductFacets(filters: ProductFilters = {}): Promise<Pr
   "use cache";
   cacheLife("minutes");
   cacheTag(cacheTags.products);
+  if (isLiveListing(filters)) return fetchStoreFacets(filters);
   if (useMocks) return mock.getFacets(filters);
   return apiClient.get(endpoints.facets, { query: { collection: filters.collection, brand: filters.brand, q: filters.q } });
 }
@@ -36,9 +59,12 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
   "use cache";
   cacheLife("minutes");
   cacheTag(cacheTags.products, cacheTags.product(slug));
-  if (useMocks) return mock.getProduct(slug);
+  // Sample products stay on mock data; anything else (live brand and collection products) comes from the API.
+  const sample = useMocks ? mock.getProduct(slug) : null;
+  if (sample) return sample;
+  if (useMocks && !liveProducts) return null;
   try {
-    return await apiClient.get<Product>(endpoints.product(slug));
+    return liveProducts ? await fetchProduct(slug) : await apiClient.get<Product>(endpoints.product(slug));
   } catch (error) {
     if (isNotFound(error)) return null;
     throw error;
@@ -49,7 +75,14 @@ export async function getRelatedProducts(slug: string): Promise<ProductSummary[]
   "use cache";
   cacheLife("hours");
   cacheTag(cacheTags.product(slug));
-  if (useMocks) return mock.getRelated(slug);
+  if (useMocks && (!liveProducts || mock.getProduct(slug))) return mock.getRelated(slug);
+  if (liveProducts) {
+    // No related endpoint yet: more from the same brand.
+    const product = await getProductBySlug(slug);
+    if (!product) return [];
+    const { items } = await fetchStoreProducts({ brand: product.brand.slug, sort: "newest", pageSize: 5 });
+    return items.filter((p) => p.slug !== slug).slice(0, 4);
+  }
   return apiClient.get(endpoints.relatedProducts(slug));
 }
 
@@ -66,16 +99,27 @@ export async function listCollections(): Promise<Collection[]> {
   "use cache";
   cacheLife("hours");
   cacheTag(cacheTags.collections);
+  if (!useMockCollections) return fetchCollections();
   if (useMocks) return mockCollections;
   return apiClient.get(endpoints.collections);
+}
+
+/** Tabs above /collections/all and /collections/<slug>: "All" first, then the collections. */
+export async function listCollectionTabs(): Promise<Collection[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(cacheTags.collections);
+  if (!useMockCollections) return fetchCollections();
+  return MOCK_TAB_SLUGS.map((slug) => mockCollections.find((c) => c.slug === slug)).filter((c) => c !== undefined);
 }
 
 export async function getCollectionBySlug(slug: string): Promise<Collection | null> {
   "use cache";
   cacheLife("hours");
   cacheTag(cacheTags.collections, cacheTags.collection(slug));
-  if (useMocks) return mockCollections.find((c) => c.slug === slug) ?? null;
+  if (useMocks && useMockCollections) return mockCollections.find((c) => c.slug === slug) ?? null;
   try {
+    if (!useMockCollections) return await fetchCollection(slug);
     return await apiClient.get<Collection>(endpoints.collection(slug));
   } catch (error) {
     if (isNotFound(error)) return null;

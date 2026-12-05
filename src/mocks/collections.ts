@@ -2,7 +2,7 @@ import type { Collection } from "@/types";
 
 const image = (title: string) => ({ url: "/images/placeholders/category.svg", alt: title, width: 600, height: 800 });
 
-/** Curated collections. "new-in" and "sale" are rule-based; the rest map to categories. */
+/** Curated collections. new-in, sale, eid-edit, wedding and under-5000 are rule-based (see mocks/handlers); the rest map to categories. */
 export const mockCollections: Collection[] = [
   {
     id: "col_all",
@@ -19,6 +19,30 @@ export const mockCollections: Collection[] = [
     description: "The latest ready-to-wear from our verified brands, added this week.",
     indexable: true,
     image: image("New In"),
+  },
+  {
+    id: "col_eid",
+    slug: "eid-edit",
+    title: "Eid Edit",
+    description: "Festive outfits for Eid from our verified brands.",
+    indexable: true,
+    image: image("Eid Edit"),
+  },
+  {
+    id: "col_wedding",
+    slug: "wedding",
+    title: "Wedding",
+    description: "Wedding and occasion wear, from mehndi to walima.",
+    indexable: true,
+    image: image("Wedding"),
+  },
+  {
+    id: "col_under_5000",
+    slug: "under-5000",
+    title: "Under PKR 5,000",
+    description: "Ready-to-wear styles priced at PKR 5,000 or less.",
+    indexable: true,
+    image: image("Under PKR 5,000"),
   },
   {
     id: "col_rtw",

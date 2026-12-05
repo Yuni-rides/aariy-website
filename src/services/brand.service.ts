@@ -1,24 +1,25 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { useMocks } from "@/config/env";
+import { useMockBrands, useMocks } from "@/config/env";
 import { apiClient, cacheTags, endpoints, isNotFound } from "@/lib/api";
 import * as mock from "@/mocks/handlers";
 import type { Brand, BrandCollection, BrandShowcase } from "@/types";
+import { fetchBrand, fetchBrandCollections, fetchBrands } from "./storefront-api";
 
 export async function listBrands(): Promise<Brand[]> {
   "use cache";
   cacheLife("hours");
   cacheTag(cacheTags.brands);
-  if (useMocks) return mock.listBrands();
-  return apiClient.get(endpoints.brands);
+  if (useMockBrands) return mock.listBrands();
+  return fetchBrands();
 }
 
 export async function getBrandBySlug(slug: string): Promise<Brand | null> {
   "use cache";
   cacheLife("hours");
   cacheTag(cacheTags.brands, cacheTags.brand(slug));
-  if (useMocks) return mock.getBrand(slug);
+  if (useMockBrands) return mock.getBrand(slug);
   try {
-    return await apiClient.get<Brand>(endpoints.brand(slug));
+    return await fetchBrand(slug);
   } catch (error) {
     if (isNotFound(error)) return null;
     throw error;
@@ -48,6 +49,6 @@ export async function listBrandCollections(slug: string): Promise<BrandCollectio
   "use cache";
   cacheLife("hours");
   cacheTag(cacheTags.brand(slug), cacheTags.products);
-  if (useMocks) return mock.listBrandCollections(slug);
-  return apiClient.get(endpoints.brandCollections(slug));
+  if (useMockBrands) return mock.listBrandCollections(slug);
+  return fetchBrandCollections(slug);
 }

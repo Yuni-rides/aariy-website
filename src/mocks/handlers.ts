@@ -52,6 +52,9 @@ function matchesCollection(p: Product, slug?: string): boolean {
   if (slug === "all") return true;
   if (slug === "new-in") return p.isNew;
   if (slug === "sale") return Boolean(p.compareAtPrice);
+  if (slug === "eid-edit") return p.occasion === "Festive";
+  if (slug === "wedding") return p.occasion === "Wedding";
+  if (slug === "under-5000") return p.price.amount <= 500_000;
   return p.categorySlugs.includes(slug);
 }
 
