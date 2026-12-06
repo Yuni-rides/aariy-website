@@ -37,6 +37,13 @@ export const useMockBrands = (process.env.BRANDS_SOURCE ?? env.dataSource) === "
  */
 export const useMockCollections = (process.env.COLLECTIONS_SOURCE ?? env.dataSource) === "mock";
 
+/**
+ * Product reviews can use the real API while the catalog is still mocked: set REVIEWS_SOURCE=api.
+ * Products that come from the API (BRANDS_SOURCE / COLLECTIONS_SOURCE) always read live reviews.
+ * Writing a review needs a real buyer sign-in (AUTH_SOURCE=api).
+ */
+export const useMockReviews = (process.env.REVIEWS_SOURCE ?? env.dataSource) === "mock";
+
 export const storeEnv = {
   /** PK or US. Sent as ?market= on storefront calls when set; the API defaults to PK. */
   market: process.env.STORE_MARKET ?? "",

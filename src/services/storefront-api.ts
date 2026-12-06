@@ -180,18 +180,31 @@ async function getProductPage(filters: ProductFilters, limit: number) {
 
 /* Public calls */
 
-export async function fetchBrands(): Promise<Brand[]> {
+/** One page of the brands directory. */
+export async function fetchBrandPage(page: number, limit: number): Promise<Paginated<Brand>> {
   const { data } = await apiClient.get<Envelope<ApiList<ApiBrand>>>(endpoints.brands, {
-    query: { ...market(), page: 1, limit: 100 },
+    query: { ...market(), page, limit },
   });
   // Older servers leave productCount out; fill it from each brand's product total.
-  return Promise.all(
+  const items = await Promise.all(
     data.data.map(async (b) => {
       const brand = toBrand(b);
       if (b.productCount === undefined) brand.productCount = (await getProductPage({ brand: b.slug }, 1)).meta.total;
       return brand;
     }),
   );
+  return {
+    items,
+    page: data.meta.page,
+    pageSize: data.meta.limit,
+    total: data.meta.total,
+    totalPages: Math.max(1, Math.ceil(data.meta.total / data.meta.limit)),
+  };
+}
+
+/** Every brand (sitemap, static params). The API caps a page at 100. */
+export async function fetchBrands(): Promise<Brand[]> {
+  return (await fetchBrandPage(1, 100)).items;
 }
 
 /** Throws ApiError 404 when the brand doesn't exist. */

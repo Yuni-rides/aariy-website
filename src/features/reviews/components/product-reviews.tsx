@@ -2,16 +2,14 @@ import { Suspense } from "react";
 import { ButtonLink, Skeleton } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { getProductReviews, getReviewEligibility } from "@/services";
+import { OwnReview } from "./own-review";
 import { ReviewForm } from "./review-form";
 import { ReviewList } from "./review-list";
 
 /** Reads the session, so it streams in behind its own boundary while the reviews stay in the static shell. */
-async function WriteReview({ slug, sizes }: { slug: string; sizes: string[] }) {
+async function WriteReview({ slug }: { slug: string }) {
   const eligibility = await getReviewEligibility(slug);
-  if (eligibility === "already-reviewed") {
-    return <p className="text-sm text-muted">You have reviewed this product. Thank you!</p>;
-  }
-  if (eligibility === "signed-out") {
+  if (eligibility.state === "signed-out") {
     return (
       <div className="flex flex-wrap items-center gap-3">
         <ButtonLink variant="secondary" href={routes.login(`${routes.product(slug)}#reviews`)}>
@@ -21,11 +19,12 @@ async function WriteReview({ slug, sizes }: { slug: string; sizes: string[] }) {
       </div>
     );
   }
-  return <ReviewForm slug={slug} sizes={sizes} />;
+  if (eligibility.myReview) return <OwnReview slug={slug} review={eligibility.myReview} />;
+  return <ReviewForm slug={slug} />;
 }
 
 /** LAAM-style reviews block on the product page: summary, star filter, list, and "Write a review". */
-export async function ProductReviews({ slug, sizes }: { slug: string; sizes: string[] }) {
+export async function ProductReviews({ slug }: { slug: string }) {
   const firstPage = await getProductReviews(slug);
   const { count } = firstPage.summary;
 
@@ -36,14 +35,13 @@ export async function ProductReviews({ slug, sizes }: { slug: string; sizes: str
           Customer reviews
         </h2>
         <Suspense fallback={<Skeleton className="h-11 w-48" />}>
-          <WriteReview slug={slug} sizes={sizes} />
+          <WriteReview slug={slug} />
         </Suspense>
       </div>
       {count === 0 ? (
         <p className="text-sm text-muted">No reviews yet. Be the first to share what you think.</p>
       ) : (
-        // Remount when the count changes, so a new review shows without stale client state.
-        <ReviewList key={count} slug={slug} initial={firstPage} />
+        <ReviewList slug={slug} initial={firstPage} />
       )}
     </section>
   );

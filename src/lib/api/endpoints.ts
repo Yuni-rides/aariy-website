@@ -6,10 +6,11 @@
 export const endpoints = {
   products: "/v1/store/products",
   product: (slug: string) => `/v1/store/products/${slug}`,
-  /** GET is public and paged; POST needs a signed-in buyer. */
-  productReviews: (slug: string) => `/v1/store/products/${slug}/reviews`,
-  /** { reviewed: boolean } for the signed-in buyer. */
-  myProductReview: (slug: string) => `/v1/store/products/${slug}/reviews/mine`,
+  /**
+   * Live. GET ?page&limit&sort&rating → { data, meta, summary, myReview } (public; a buyer token adds myReview).
+   * POST { rating, title?, body? } writes or updates the buyer's review; DELETE removes it. Both need a buyer token.
+   */
+  productReviews: (slug: string) => `/store/products/${slug}/reviews`,
   relatedProducts: (slug: string) => `/v1/store/products/${slug}/related`,
   facets: "/v1/store/products/facets",
   collections: "/v1/store/collections",

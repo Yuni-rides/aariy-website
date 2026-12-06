@@ -67,10 +67,7 @@ export default async function ProductPage({
         <ProductGallery images={product.images} />
         <ProductInfo product={product} />
       </div>
-      <ProductReviews
-        slug={product.slug}
-        sizes={product.variants.map((v) => v.size)}
-      />
+      <ProductReviews slug={product.slug} />
       <Suspense
         fallback={
           <div className="container-site mt-24">

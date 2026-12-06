@@ -3,8 +3,9 @@
 import { AnimatePresence, m } from "framer-motion";
 import { useActionState, useState } from "react";
 import { StarIcon } from "@/components/icons";
-import { Button, Field, Input, Select, Textarea } from "@/components/ui";
+import { Button, Field, Input, Textarea } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import type { MyReview } from "@/types";
 import { submitReviewAction, type ReviewFormState } from "../actions";
 
 const LABELS = ["Poor", "Fair", "Good", "Very good", "Excellent"];
@@ -56,12 +57,22 @@ function StarPicker({ defaultValue, error }: { defaultValue?: number; error?: st
   );
 }
 
-/** "Write a review" for a signed-in buyer: opens in place, posts through a server action. */
-export function ReviewForm({ slug, sizes }: { slug: string; sizes: string[] }) {
-  const [open, setOpen] = useState(false);
+type ReviewFormProps = {
+  slug: string;
+  /** The buyer's current review when editing; the form opens filled in. */
+  initial?: MyReview;
+  /** Editing: the form starts open and Cancel hands back to the review card. */
+  onCancel?: () => void;
+};
+
+/** Write a review, or edit your own, for a signed-in buyer. Posts through a server action. */
+export function ReviewForm({ slug, initial, onCancel }: ReviewFormProps) {
+  const editing = Boolean(initial);
+  const [open, setOpen] = useState(editing);
   const [state, formAction, pending] = useActionState<ReviewFormState, FormData>(submitReviewAction.bind(null, slug), null);
   const errors = state && !state.ok ? (state.fieldErrors ?? {}) : {};
   const values = state && !state.ok ? (state.values ?? {}) : {};
+  const rating = Number(values.rating) || initial?.rating;
 
   if (state?.ok) {
     return (
@@ -69,6 +80,11 @@ export function ReviewForm({ slug, sizes }: { slug: string; sizes: string[] }) {
         {state.message}
       </p>
     );
+  }
+
+  function cancel() {
+    setOpen(false);
+    onCancel?.();
   }
 
   return (
@@ -84,43 +100,38 @@ export function ReviewForm({ slug, sizes }: { slug: string; sizes: string[] }) {
             id="review-form"
             action={formAction}
             noValidate
-            initial={{ height: 0, opacity: 0 }}
+            initial={editing ? false : { height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
             <div className="flex flex-col gap-5 rounded-card border border-line bg-surface p-5 md:p-6">
-              <p className="font-display text-2xl">Write a review</p>
+              <p className="font-display text-2xl">{editing ? "Edit your review" : "Write a review"}</p>
               {state && !state.ok && !state.fieldErrors && (
                 <p role="alert" className="text-sm text-danger">
                   {state.error}
                 </p>
               )}
-              <StarPicker key={values.rating} defaultValue={Number(values.rating) || undefined} error={errors.rating} />
-              <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
-                <Field label="Title (optional)" name="title" error={errors.title}>
-                  <Input name="title" defaultValue={values.title} maxLength={80} placeholder="Sum it up in a few words" error={errors.title} />
-                </Field>
-                <Field label="Size you bought" name="size">
-                  <Select name="size" defaultValue={values.size ?? ""}>
-                    <option value="">Not sure</option>
-                    {sizes.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              </div>
+              <StarPicker key={rating} defaultValue={rating} error={errors.rating} />
+              <Field label="Title" name="title" error={errors.title}>
+                <Input
+                  name="title"
+                  defaultValue={values.title ?? initial?.title}
+                  maxLength={80}
+                  required
+                  placeholder="Sum it up in a few words"
+                  error={errors.title}
+                />
+              </Field>
               <Field label="Your review" name="body" error={errors.body} hint="How was the fabric, fit and colour?">
-                <Textarea name="body" defaultValue={values.body} maxLength={1000} required error={errors.body} />
+                <Textarea name="body" defaultValue={values.body ?? initial?.body} maxLength={1000} required error={errors.body} />
               </Field>
               <div className="flex flex-wrap items-center gap-3">
                 <Button type="submit" disabled={pending}>
-                  {pending ? "Posting…" : "Post review"}
+                  {pending ? "Saving…" : editing ? "Save changes" : "Post review"}
                 </Button>
-                <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>
+                <Button variant="ghost" onClick={cancel} disabled={pending}>
                   Cancel
                 </Button>
               </div>

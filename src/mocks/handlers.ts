@@ -6,6 +6,7 @@ import type {
   Product,
   ProductFacets,
   ProductFilters,
+  MyReview,
   ProductReview,
   ProductSummary,
   ReviewInput,
@@ -17,7 +18,7 @@ import { mockBrands } from "./brands";
 import { mockCategories } from "./categories";
 import { mockCollections } from "./collections";
 import { mockProducts } from "./products";
-import { addReview, hasReviewed, listReviews, mockRating } from "./reviews";
+import { deleteReview, listReviews, mockRating, ownReview, saveReview } from "./reviews";
 
 /**
  * In-memory versions of the API's query logic. They return exactly the
@@ -195,16 +196,27 @@ export function listProductReviews(slug: string, query: ReviewQuery): ReviewPage
   return product ? listReviews(product.id, query) : null;
 }
 
-export function hasReviewedProduct(slug: string, customerId: string): boolean {
+export function getOwnProductReview(slug: string, customerId: string): MyReview | null {
   const product = getProduct(slug);
-  return product ? hasReviewed(product.id, customerId) : false;
+  return product ? ownReview(product.id, customerId) : null;
 }
 
-export function createProductReview(slug: string, customer: { id: string; name: string }, input: ReviewInput): ProductReview {
+export function saveProductReview(
+  slug: string,
+  customer: { id: string; name: string },
+  input: ReviewInput,
+): { review: ProductReview; updated: boolean } {
   const product = getProduct(slug);
   if (!product) throw new Error("Product not found");
-  const review = addReview(product.id, customer, input);
-  // Keep the star line on the product and its cards in step with the new review.
+  const res = saveReview(product.id, customer, input);
+  // Keep the star line on the product and its cards in step with the review.
   product.rating = mockRating(product.id);
-  return review;
+  return res;
+}
+
+export function deleteProductReview(slug: string, customerId: string): boolean {
+  const product = getProduct(slug);
+  if (!product || !deleteReview(product.id, customerId)) return false;
+  product.rating = mockRating(product.id);
+  return true;
 }

@@ -2,8 +2,11 @@ import { cacheLife, cacheTag } from "next/cache";
 import { useMockBrands, useMocks } from "@/config/env";
 import { apiClient, cacheTags, endpoints, isNotFound } from "@/lib/api";
 import * as mock from "@/mocks/handlers";
-import type { Brand, BrandCollection, BrandShowcase } from "@/types";
-import { fetchBrand, fetchBrandCollections, fetchBrands } from "./storefront-api";
+import type { Brand, BrandCollection, BrandShowcase, Paginated } from "@/types";
+import { fetchBrand, fetchBrandCollections, fetchBrandPage, fetchBrands } from "./storefront-api";
+
+/** Brands per page on /brands. Fills 2 and 3 column rows evenly. */
+export const BRANDS_PAGE_SIZE = 24;
 
 export async function listBrands(): Promise<Brand[]> {
   "use cache";
@@ -11,6 +14,22 @@ export async function listBrands(): Promise<Brand[]> {
   cacheTag(cacheTags.brands);
   if (useMockBrands) return mock.listBrands();
   return fetchBrands();
+}
+
+/** One page of the brands directory (/brands?page=n). */
+export async function listBrandPage(page: number): Promise<Paginated<Brand>> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(cacheTags.brands);
+  if (!useMockBrands) return fetchBrandPage(page, BRANDS_PAGE_SIZE);
+  const all = mock.listBrands();
+  return {
+    items: all.slice((page - 1) * BRANDS_PAGE_SIZE, page * BRANDS_PAGE_SIZE),
+    page,
+    pageSize: BRANDS_PAGE_SIZE,
+    total: all.length,
+    totalPages: Math.max(1, Math.ceil(all.length / BRANDS_PAGE_SIZE)),
+  };
 }
 
 export async function getBrandBySlug(slug: string): Promise<Brand | null> {
