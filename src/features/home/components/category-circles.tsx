@@ -4,12 +4,12 @@ import Image from "@/components/ui/image";
 import Link from "next/link";
 import { useRef } from "react";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/icons";
-import type { CategoryEntry } from "@/types";
+import type { HomeCategory } from "@/types";
 
 export function CategoryCircles({
   categories,
 }: {
-  categories: CategoryEntry[];
+  categories: HomeCategory[];
 }) {
   const listRef = useRef<HTMLUListElement>(null);
   const scroll = (dir: 1 | -1) => {
@@ -56,13 +56,26 @@ export function CategoryCircles({
               href={href}
               className="group relative isolate block aspect-square overflow-hidden rounded-full bg-subtle"
             >
-              <Image
-                src={category.image!}
-                alt=""
-                fill
-                sizes="(min-width: 1280px) 15rem, (min-width: 768px) 20vw, 8rem"
-                className="-z-10 object-cover object-top transition-transform duration-700 ease-out-soft group-hover:scale-105"
-              />
+              {category.image ? (
+                <Image
+                  src={category.image}
+                  alt=""
+                  fill
+                  sizes="(min-width: 1280px) 15rem, (min-width: 768px) 20vw, 8rem"
+                  className="-z-10 object-cover object-top transition-transform duration-700 ease-out-soft group-hover:scale-105"
+                />
+              ) : (
+                // No photo yet: the category's rail art on its tint.
+                <span
+                  aria-hidden
+                  className="absolute inset-0 -z-10 flex items-center justify-center"
+                  style={{ backgroundColor: category.tint ?? "#eeeeef" }}
+                >
+                  {category.icon && (
+                    <Image src={category.icon} alt="" width={160} height={160} className="size-1/2 object-contain" />
+                  )}
+                </span>
+              )}
               <span
                 aria-hidden
                 className="absolute inset-0 -z-10 bg-gradient-to-b from-black/0 from-45% to-black/70"

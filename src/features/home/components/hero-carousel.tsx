@@ -6,9 +6,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { StarIcon } from "@/components/icons";
 import { ProductTile } from "@/components/product";
-import { routes } from "@/config/routes";
 import { cn } from "@/lib/utils";
-import type { BrandShowcase } from "@/types";
+import type { HeroSlide } from "@/types";
 
 const AUTOPLAY_MS = 5000;
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -17,7 +16,8 @@ function formatCount(n: number) {
   return n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 }
 
-export function HeroCarousel({ slides }: { slides: BrandShowcase[] }) {
+/** Home hero: one slide per banner (a brand, category, collection, product or sale) with four products. */
+export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const reduceMotion = useReducedMotion();
@@ -32,12 +32,13 @@ export function HeroCarousel({ slides }: { slides: BrandShowcase[] }) {
   }, [paused, reduceMotion, slides.length]);
 
   if (slides.length === 0) return null;
-  const { brand, products } = slides[index];
+  const slide = slides[Math.min(index, slides.length - 1)];
+  const { products } = slide;
 
   return (
     <section
       aria-roledescription="carousel"
-      aria-label="Featured brands"
+      aria-label="Featured"
       className="relative isolate grid overflow-hidden rounded-panel bg-[#272F39] text-white md:aspect-[2.1/1]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -46,16 +47,16 @@ export function HeroCarousel({ slides }: { slides: BrandShowcase[] }) {
     >
       <AnimatePresence initial={false}>
         <m.div
-          key={brand.id}
+          key={slide.id}
           aria-roledescription="slide"
-          aria-label={`${index + 1} of ${slides.length}: ${brand.name}`}
+          aria-label={`${index + 1} of ${slides.length}: ${slide.title}`}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.7, ease: EASE }}
           className="relative col-start-1 row-start-1 grid gap-4 p-5 md:grid-cols-[minmax(0,1fr)_38%] md:p-[3%] md:pl-[4.5%]"
         >
-          {brand.banner && (
+          {slide.image && (
             <m.div
               className="absolute inset-0 -z-10"
               initial={{ scale: 1.06 }}
@@ -63,8 +64,8 @@ export function HeroCarousel({ slides }: { slides: BrandShowcase[] }) {
               transition={{ duration: 6, ease: "easeOut" }}
             >
               <Image
-                src={brand.banner.url}
-                alt={brand.banner.alt}
+                src={slide.image.url}
+                alt={slide.image.alt}
                 fill
                 priority={index === 0}
                 sizes="(min-width: 1024px) 70vw, 100vw"
@@ -79,24 +80,38 @@ export function HeroCarousel({ slides }: { slides: BrandShowcase[] }) {
 
           <div className="flex min-h-56 flex-col justify-between gap-8 md:min-h-0 md:py-[3%]">
             <div>
-              <h2 className="text-2xl font-semibold leading-tight md:text-[1.75rem]">
-                {brand.name}
-              </h2>
-              {brand.rating && (
+              <div className="flex items-center gap-3">
+                {slide.logo && (
+                  <Image
+                    src={slide.logo.url}
+                    alt=""
+                    width={40}
+                    height={40}
+                    className="size-10 shrink-0 rounded-full bg-white object-cover"
+                  />
+                )}
+                <h2 className="text-2xl font-semibold leading-tight md:text-[1.75rem]">
+                  {slide.title}
+                </h2>
+              </div>
+              {slide.subtitle && (
+                <p className="mt-1.5 text-sm text-white/90">{slide.subtitle}</p>
+              )}
+              {slide.rating && (
                 <p className="mt-2 flex items-center gap-1.5 text-sm">
                   <StarIcon width={16} height={16} />
-                  {brand.rating.average}
+                  {slide.rating.average}
                   <span className="text-white/90">
-                    ({formatCount(brand.rating.count)})
+                    ({formatCount(slide.rating.count)})
                   </span>
                   <span className="sr-only">reviews</span>
                 </p>
               )}
               <Link
-                href={routes.brand(brand.slug)}
+                href={slide.href}
                 className="mt-7 inline-flex h-10 items-center rounded-lg border border-white/60 bg-white/15 px-5 text-sm backdrop-blur-sm transition-colors hover:bg-white/30"
               >
-                Shop all
+                {slide.ctaLabel}
               </Link>
             </div>
 
@@ -106,12 +121,12 @@ export function HeroCarousel({ slides }: { slides: BrandShowcase[] }) {
                 animate={{ y: 0, opacity: 1 }}
                 transition={{ delay: 0.2, duration: 0.7, ease: EASE }}
               >
-                {brand.wordmark ? (
+                {slide.wordmark ? (
                   <Image
-                    src={brand.wordmark.url}
-                    alt={brand.name}
-                    width={brand.wordmark.width}
-                    height={brand.wordmark.height}
+                    src={slide.wordmark.url}
+                    alt={slide.title}
+                    width={slide.wordmark.width}
+                    height={slide.wordmark.height}
                     sizes="320px"
                     className="h-20 w-auto max-w-full object-contain object-left drop-shadow-md md:h-28"
                   />
@@ -121,7 +136,7 @@ export function HeroCarousel({ slides }: { slides: BrandShowcase[] }) {
                     className="text-4xl font-light uppercase leading-none tracking-[0.12em] lg:text-5xl"
                   >
                     {/* The zero-width space lets a long name wrap after its dot. */}
-                    {brand.name.replace(/\s+/g, ".​")}.
+                    {slide.title.replace(/\s+/g, ".​")}.
                   </p>
                 )}
               </m.div>
@@ -165,10 +180,10 @@ export function HeroCarousel({ slides }: { slides: BrandShowcase[] }) {
         >
           {slides.map((s, i) => (
             <button
-              key={s.brand.id}
+              key={s.id}
               type="button"
               onClick={() => setIndex(i)}
-              aria-label={`Show ${s.brand.name}`}
+              aria-label={`Show ${s.title}`}
               aria-current={i === index}
               className={cn(
                 "size-2.5 rounded-full border border-white/70 transition-colors",

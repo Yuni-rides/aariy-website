@@ -1,5 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { useMockAuth, useMockBrands, useMockCollections, useMocks } from "@/config/env";
+import { useMockAuth, useMocks, usesLiveProducts } from "@/config/env";
 import { ApiError, apiClient, cacheTags, endpoints } from "@/lib/api";
 import { getSessionToken } from "@/lib/session";
 import * as mock from "@/mocks/handlers";
@@ -52,8 +52,7 @@ type ApiReviewList = {
 /** Sample products (and everything while the catalogue is fully mocked) use the in-memory reviews. */
 function usesSampleReviews(slug: string): boolean {
   if (!useMocks) return false;
-  const liveProducts = !useMockBrands || !useMockCollections;
-  return !liveProducts || mock.getProduct(slug) !== null;
+  return !usesLiveProducts || mock.getProduct(slug) !== null;
 }
 
 /** Signing in through the mock (AUTH_SOURCE=mock) gives no token the API accepts. */

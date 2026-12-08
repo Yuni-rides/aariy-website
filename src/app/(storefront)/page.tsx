@@ -7,11 +7,9 @@ import {
   StoreCard,
   TrendingProducts,
   TrendingStores,
-  homeContent,
 } from "@/features/home";
-import { pictureLeaves } from "@/lib/categories";
 import { buildMetadata } from "@/lib/seo";
-import { getCategoryTree, listBrandShowcases, listProducts } from "@/services";
+import { getHomePage } from "@/services";
 
 export const metadata = buildMetadata({
   ...seoPages.home,
@@ -19,39 +17,30 @@ export const metadata = buildMetadata({
 });
 
 export default async function HomePage() {
-  const [categories, heroSlides, trending, newIn] = await Promise.all([
-    getCategoryTree(),
-    listBrandShowcases({
-      slugs: [...homeContent.heroBrandSlugs],
-      productsPerBrand: 4,
-    }),
-    listBrandShowcases({
-      productsPerBrand: 2,
-      limit: homeContent.trendingStoresLimit,
-    }),
-    listProducts({ sort: "newest", pageSize: 72 }),
-  ]);
+  const home = await getHomePage();
 
   return (
     <div className="flex flex-col gap-14 pb-8 pt-4 md:gap-20">
       <div className="container-site grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
-        <CategoryRail categories={categories} />
-        <HeroCarousel slides={heroSlides} />
+        <CategoryRail categories={home.categoryTree} />
+        <HeroCarousel slides={home.heroSlides} />
       </div>
 
-      <TrendingStores>
-        {trending.map((showcase) => (
-          <li key={showcase.brand.id} className="snap-start">
-            <StoreCard showcase={showcase} />
-          </li>
-        ))}
-      </TrendingStores>
+      {home.trendingStores.length > 0 && (
+        <TrendingStores>
+          {home.trendingStores.map((showcase) => (
+            <li key={showcase.brand.id} className="snap-start">
+              <StoreCard showcase={showcase} />
+            </li>
+          ))}
+        </TrendingStores>
+      )}
 
-      <CategoryCircles categories={pictureLeaves(categories)} />
+      <CategoryCircles categories={home.categories} />
 
-      <NewArrivals products={newIn.items} />
+      <NewArrivals products={home.newArrivals} />
 
-      <TrendingProducts products={newIn.items} />
+      <TrendingProducts initial={home.trending} options={home.trendingOptions} />
     </div>
   );
 }

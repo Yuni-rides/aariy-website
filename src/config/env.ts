@@ -44,6 +44,22 @@ export const useMockCollections = (process.env.COLLECTIONS_SOURCE ?? env.dataSou
  */
 export const useMockReviews = (process.env.REVIEWS_SOURCE ?? env.dataSource) === "mock";
 
+/**
+ * The home page (hero banners, trending stores, category circles, new arrivals, trending products)
+ * can use the real API while the rest of the catalog is still mocked: set HOME_SOURCE=api.
+ */
+export const useMockHome = (process.env.HOME_SOURCE ?? env.dataSource) === "mock";
+
+/**
+ * The category tree (left menu, category pages and their products, breadcrumbs) from the API:
+ * set CATEGORIES_SOURCE=api.
+ */
+export const useMockCategories = (process.env.CATEGORIES_SOURCE ?? env.dataSource) === "mock";
+
+/** Some page lists live API products, so product pages (and their reviews) must read the API too. */
+export const usesLiveProducts =
+  !useMockBrands || !useMockCollections || !useMockHome || !useMockCategories;
+
 export const storeEnv = {
   /** PK or US. Sent as ?market= on storefront calls when set; the API defaults to PK. */
   market: process.env.STORE_MARKET ?? "",

@@ -23,10 +23,17 @@ export const endpoints = {
   /** Live: GET ?brand&market → collections holding that brand's products (the brand page tabs). */
   storeCollections: "/store/collections",
   storeCollection: (slug: string) => `/store/collections/${slug}`,
-  /** Live: GET ?brand&collection&sort&sizes&minPrice&maxPrice&search&market&page&limit → product cards. */
+  /**
+   * Live: GET ?brand&collection&category&sort&sizes&colors&attrs&minPrice&maxPrice&minRating&search&market&page&limit
+   * → product cards. sort: newest | trending | top_rated | price_asc | price_desc.
+   */
   storeProducts: "/store/products",
   /** Live: GET ?market → product page (variants, size chart, delivery promise), 404 when unavailable. */
   storeProduct: (slug: string) => `/store/products/${slug}`,
+  /** Live: GET ?market → { categories, banners, sales, trendingStores, newArrivals, trendingProducts } for the home page. */
+  storeHome: "/store/home",
+  /** Live: GET ?market → the whole category tree ({ data: [...] }, each node with children[]). */
+  storeCategories: "/store/categories",
   brandShowcases: "/v1/store/brands/showcases",
   brandCollections: (slug: string) => `/v1/store/brands/${slug}/collections`,
   /** Live on the backend; API_BASE_URL is the Postman {{baseUrl}}. */

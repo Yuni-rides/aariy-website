@@ -3,18 +3,18 @@
 import { AnimatePresence, m } from "framer-motion";
 import Form from "next/form";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { ChevronDownIcon, FilterIcon, ImageSearchIcon, SearchIcon } from "@/components/icons";
 import { routes } from "@/config/routes";
-import { PRICE_RANGES } from "@/features/catalog/lib/filters";
-import { toMajor } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import type { ProductSummary } from "@/types";
+import type {
+  TrendingFilterKey as FilterKey,
+  TrendingOption as Option,
+  TrendingPage,
+  TrendingSort as SortKey,
+} from "@/types";
+import { loadTrendingAction } from "../actions";
 import { NewArrivalCard } from "./new-arrival-card";
-
-type FilterKey = "category" | "fabric" | "size" | "brand" | "price" | "color" | "occasion";
-type SortKey = "recommended" | "new" | "top-rated" | "budget";
-type Option = { value: string; label: string };
 
 const FILTERS: { key: FilterKey; label: string }[] = [
   { key: "category", label: "Category" },
@@ -26,6 +26,9 @@ const FILTERS: { key: FilterKey; label: string }[] = [
   { key: "occasion", label: "Occasions" },
 ];
 
+/** Chips where only one value can be picked: price buckets don't overlap, and the API takes one category and brand. */
+const SINGLE: FilterKey[] = ["category", "brand", "price"];
+
 const SORTS: { value: SortKey; label: string }[] = [
   { value: "recommended", label: "Recommended" },
   { value: "new", label: "New In" },
@@ -33,10 +36,9 @@ const SORTS: { value: SortKey; label: string }[] = [
   { value: "budget", label: "Budget" },
 ];
 
-const SIZE_ORDER = ["2-3Y", "4-5Y", "6-7Y", "8-9Y", "10-11Y", "XS", "S", "M", "L", "XL"];
 const EASE = [0.22, 1, 0.36, 1] as const;
-/** How long the blurred row shows as a loader before the next products appear. */
-const LOADER_MS = 700;
+/** Products in the blurred row under the search bar while more remain. */
+const TEASER = 4;
 const EMPTY: Record<FilterKey, string[]> = {
   category: [],
   fabric: [],
@@ -47,63 +49,30 @@ const EMPTY: Record<FilterKey, string[]> = {
   occasion: [],
 };
 
-function priceBucket(product: ProductSummary) {
-  const amount = toMajor(product.price);
-  return PRICE_RANGES.find((r) => {
-    const [min, max] = r.value.split("-");
-    return amount >= Number(min) && (!max || amount < Number(max));
-  })?.value;
-}
-
-function valuesOf(product: ProductSummary, key: FilterKey): string[] {
-  switch (key) {
-    case "size":
-      return product.sizes;
-    case "brand":
-      return [product.brand.name];
-    case "price":
-      return [priceBucket(product) ?? ""];
-    default:
-      return [product[key]];
-  }
-}
-
-function optionsFor(products: ProductSummary[], key: FilterKey): Option[] {
-  if (key === "price") return PRICE_RANGES;
-  const values = [...new Set(products.flatMap((p) => valuesOf(p, key)))];
-  values.sort(key === "size" ? (a, b) => SIZE_ORDER.indexOf(a) - SIZE_ORDER.indexOf(b) : undefined);
-  return values.map((value) => ({ value, label: value }));
-}
-
-function sortProducts(products: ProductSummary[], sort: SortKey) {
-  const list = [...products];
-  switch (sort) {
-    case "recommended":
-      return list.sort((a, b) => (b.rating?.count ?? 0) - (a.rating?.count ?? 0));
-    case "new":
-      return list.filter((p) => p.isNew);
-    case "top-rated":
-      return list.sort((a, b) => (b.rating?.average ?? 0) - (a.rating?.average ?? 0));
-    case "budget":
-      return list.sort((a, b) => a.price.amount - b.price.amount);
-  }
-}
-
 /**
  * Figma "Trending products": filter chips (each a dropdown of checkboxes),
  * Recommended / New In / Top rated / Budget tabs, a four-column grid, and,
  * only when more products remain, a blurred row under a floating search bar.
- * That row is the pagination loader: reaching it reveals the next `limit`.
- * Filtering and paging run on the products already on the page; no extra requests.
+ * That row is the pagination loader: reaching it loads the next page.
+ * Tabs, chips and pages are fetched through a server action (the API or the mock catalogue).
  */
-export function TrendingProducts({ products, limit = 12 }: { products: ProductSummary[]; limit?: number }) {
+export function TrendingProducts({
+  initial,
+  options,
+}: {
+  initial: TrendingPage;
+  options: Record<FilterKey, Option[]>;
+}) {
   const [sort, setSort] = useState<SortKey>("recommended");
   const [selected, setSelected] = useState(EMPTY);
   const [open, setOpen] = useState<FilterKey | null>(null);
-  const [paged, setPaged] = useState({ listKey: "", shown: limit });
+  const [result, setResult] = useState(initial);
   const [searching, setSearching] = useState(false);
+  const [pending, startTransition] = useTransition();
   const filtersRef = useRef<HTMLDivElement>(null);
   const loaderRef = useRef<HTMLDivElement>(null);
+  /** Only the latest request may update the list. */
+  const requestId = useRef(0);
 
   useEffect(() => {
     if (!open) return;
@@ -119,44 +88,50 @@ export function TrendingProducts({ products, limit = 12 }: { products: ProductSu
     };
   }, [open]);
 
-  const filtered = products.filter((p) =>
-    FILTERS.every(({ key }) => selected[key].length === 0 || valuesOf(p, key).some((v) => selected[key].includes(v))),
-  );
-  const sorted = sortProducts(filtered, sort);
-  const listKey = `${sort}|${JSON.stringify(selected)}`;
-  // A new sort or filter starts again from the first page.
-  const shown = paged.listKey === listKey ? paged.shown : limit;
-  const visible = sorted.slice(0, shown);
-  const teaser = sorted.slice(shown, shown + 4);
-  const hasMore = teaser.length > 0;
-  const activeCount = FILTERS.reduce((n, { key }) => n + selected[key].length, 0);
+  function load(next: { sort: SortKey; selected: Record<FilterKey, string[]>; page: number }) {
+    const id = ++requestId.current;
+    startTransition(async () => {
+      const page = await loadTrendingAction({ sort: next.sort, filters: next.selected, page: next.page });
+      if (id !== requestId.current) return;
+      setResult((prev) => (next.page === 1 ? page : { ...page, items: [...prev.items, ...page.items] }));
+    });
+  }
 
-  // Waits while the search bar has focus, so the field doesn't move mid-typing.
+  function change(next: { sort?: SortKey; selected?: Record<FilterKey, string[]> }) {
+    const s = next.sort ?? sort;
+    const f = next.selected ?? selected;
+    setSort(s);
+    setSelected(f);
+    load({ sort: s, selected: f, page: 1 });
+  }
+
+  const listKey = `${sort}|${JSON.stringify(selected)}`;
+  const { items, hasMore } = result;
+  const visible = hasMore ? items.slice(0, Math.max(0, items.length - TEASER)) : items;
+  const teaser = hasMore ? items.slice(visible.length) : [];
+  const activeCount = FILTERS.reduce((n, { key }) => n + selected[key].length, 0);
+  const firstPageSize = initial.items.length;
+
+  // Reaching the blurred row loads the next page. Waits while the search bar has focus,
+  // so the field doesn't move mid-typing.
   useEffect(() => {
     const loader = loaderRef.current;
-    if (!hasMore || searching || !loader) return;
-    let timer: ReturnType<typeof setTimeout>;
+    if (!hasMore || searching || pending || !loader) return;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        clearTimeout(timer);
-        if (entry.isIntersecting) timer = setTimeout(() => setPaged({ listKey, shown: shown + limit }), LOADER_MS);
+        if (entry.isIntersecting) load({ sort, selected, page: result.page + 1 });
       },
       { threshold: 0.5 },
     );
     observer.observe(loader);
-    return () => {
-      observer.disconnect();
-      clearTimeout(timer);
-    };
-  }, [hasMore, searching, listKey, shown, limit]);
+    return () => observer.disconnect();
+  }, [hasMore, searching, pending, sort, selected, result.page]);
 
-  const toggle = (key: FilterKey, value: string) =>
-    setSelected((s) => {
-      const has = s[key].includes(value);
-      // Price buckets don't overlap, so only one can be picked.
-      const next = has ? s[key].filter((v) => v !== value) : key === "price" ? [value] : [...s[key], value];
-      return { ...s, [key]: next };
-    });
+  const toggle = (key: FilterKey, value: string) => {
+    const has = selected[key].includes(value);
+    const next = has ? selected[key].filter((v) => v !== value) : SINGLE.includes(key) ? [value] : [...selected[key], value];
+    change({ selected: { ...selected, [key]: next } });
+  };
 
   return (
     <section aria-labelledby="trending-products" className="container-site">
@@ -167,7 +142,7 @@ export function TrendingProducts({ products, limit = 12 }: { products: ProductSu
       <div ref={filtersRef} className="mt-4 flex flex-wrap items-center gap-2.5">
         <button
           type="button"
-          onClick={() => setSelected(EMPTY)}
+          onClick={() => change({ selected: EMPTY })}
           disabled={activeCount === 0}
           aria-label={activeCount ? `Clear ${activeCount} filters` : "Filters"}
           className="relative inline-flex size-10 items-center justify-center rounded-lg border border-line bg-surface shadow-pill transition-colors enabled:hover:border-ink"
@@ -215,7 +190,8 @@ export function TrendingProducts({ products, limit = 12 }: { products: ProductSu
                     className="absolute left-0 top-full z-30 mt-2 max-h-72 min-w-52 overflow-y-auto rounded-xl border border-line bg-surface p-2 shadow-pill"
                   >
                     <legend className="sr-only">{label}</legend>
-                    {optionsFor(products, key).map((option) => (
+                    {options[key].length === 0 && <p className="px-2.5 py-2 text-sm text-muted">No options yet</p>}
+                    {options[key].map((option) => (
                       <label
                         key={option.value}
                         className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-subtle"
@@ -242,7 +218,7 @@ export function TrendingProducts({ products, limit = 12 }: { products: ProductSu
           <button
             key={option.value}
             type="button"
-            onClick={() => setSort(option.value)}
+            onClick={() => option.value !== sort && change({ sort: option.value })}
             aria-pressed={sort === option.value}
             className={cn(
               "py-1 transition-colors",
@@ -261,24 +237,34 @@ export function TrendingProducts({ products, limit = 12 }: { products: ProductSu
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25, ease: EASE }}
-          className="mt-4 grid grid-cols-2 gap-x-4 gap-y-7 md:grid-cols-4 md:gap-x-6"
+          aria-busy={pending}
+          className={cn(
+            "mt-4 grid grid-cols-2 gap-x-4 gap-y-7 transition-opacity md:grid-cols-4 md:gap-x-6",
+            pending && "opacity-60",
+          )}
         >
           {visible.map((product, i) => (
             <m.li
               key={product.id}
-              initial={i < limit ? false : { opacity: 0, y: 12 }}
+              initial={i < firstPageSize ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35, ease: EASE }}
             >
               <NewArrivalCard product={product} />
             </m.li>
           ))}
-          {visible.length === 0 && (
+          {visible.length === 0 && !pending && (
             <li className="col-span-full py-10 text-center text-sm text-muted">
-              No products match these filters.{" "}
-              <button type="button" onClick={() => setSelected(EMPTY)} className="text-ink underline">
-                Clear filters
-              </button>
+              {activeCount ? (
+                <>
+                  No products match these filters.{" "}
+                  <button type="button" onClick={() => change({ selected: EMPTY })} className="text-ink underline">
+                    Clear filters
+                  </button>
+                </>
+              ) : (
+                "No products here yet."
+              )}
             </li>
           )}
         </m.ul>

@@ -6,3 +6,4 @@ export * from "./order.service";
 export * from "./review.service";
 export * from "./support.service";
 export * from "./seller.service";
+export * from "./home.service";

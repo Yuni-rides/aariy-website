@@ -3,6 +3,9 @@ import { ApiError, apiClient, endpoints } from "@/lib/api";
 import type {
   Brand,
   BrandCollection,
+  BrandShowcase,
+  Category,
+  HeroSlide,
   Collection,
   CurrencyCode,
   ImageAsset,
@@ -13,9 +16,10 @@ import type {
   ProductFilters,
   ProductSummary,
 } from "@/types";
+import { routes } from "@/config/routes";
 
 /**
- * Live storefront API for the Brands and Collections pages (public, no token).
+ * Live storefront API for the home, category, brand and collection pages (public, no token).
  * Replies are { status, code, message, data }; lists put { data: [...], meta } inside data.
  * Everything here maps the API's shapes onto the types the UI already uses.
  */
@@ -33,7 +37,12 @@ type ApiBrand = {
   banner?: string | null;
   city?: string | null;
   productCount?: number;
+  rating?: ApiRating | null;
+  /** Only with ?withProducts=n (and on /store/home trendingStores). */
+  products?: ApiProduct[];
 };
+
+type ApiRating = { average: number; count: number };
 
 type ApiCollection = {
   name: string;
@@ -57,6 +66,48 @@ type ApiProduct = {
   inStock: boolean;
   sizes: string[];
   collections?: { name: string; slug: string }[];
+  sale?: { name: string; slug: string; percent: number } | null;
+  rating?: ApiRating | null;
+  dispatchDays?: { min: number; max: number } | null;
+};
+
+type ApiCategory = {
+  id: string;
+  name: string;
+  slug: string;
+  path: string;
+  image: string | null;
+  productCount?: number;
+  children?: ApiCategory[];
+};
+
+type ApiBannerTarget = {
+  name?: string;
+  slug?: string;
+  path?: string;
+  logo?: string | null;
+  rating?: ApiRating | null;
+};
+
+type ApiBanner = {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  image: string | null;
+  mobileImage: string | null;
+  ctaLabel: string | null;
+  link: { type: "BRAND" | "CATEGORY" | "COLLECTION" | "PRODUCT" | "SALE" | "URL"; target: ApiBannerTarget | null; url: string | null };
+  products: ApiProduct[];
+};
+
+type ApiHome = {
+  market: string;
+  currency: string;
+  categories: ApiCategory[];
+  banners: ApiBanner[];
+  trendingStores: ApiBrand[];
+  newArrivals: ApiProduct[];
+  trendingProducts: ApiProduct[];
 };
 
 type ApiProductDetail = {
@@ -98,6 +149,23 @@ export const ALL_COLLECTION: Collection = {
   indexable: true,
 };
 
+/**
+ * TEMP: dev-only log of a homepage API call (name, request, full response) in the terminal running next dev.
+ * Calls are cached ("use cache"), so a log shows only when the cache refills. Remove once the home page is done.
+ */
+function logApi(name: string, path: string, query: object, response: unknown) {
+  if (process.env.NODE_ENV !== "development") return;
+  const qs = new URLSearchParams(
+    Object.entries(query)
+      .filter(([, v]) => v !== undefined && v !== "")
+      .map(([k, v]) => [k, Array.isArray(v) ? v.join(",") : String(v)]),
+  ).toString();
+  console.log(`
+[API] ${name}
+GET ${path}${qs ? `?${qs}` : ""}
+${JSON.stringify(response, null, 2)}`);
+}
+
 /** ?market= only when STORE_MARKET is set; servers without the field reject it. */
 const market = () => (storeEnv.market ? { market: storeEnv.market } : {});
 
@@ -129,6 +197,7 @@ function toBrand(b: ApiBrand): Brand {
     story: b.story ?? "",
     city: b.city ?? "",
     productCount: b.productCount ?? 0,
+    rating: b.rating?.count ? b.rating : undefined,
   };
 }
 
@@ -144,6 +213,7 @@ function toProduct(p: ApiProduct): ProductSummary {
     isNew: p.collections?.some((c) => c.slug === NEW_IN_SLUG) ?? false,
     inStock: p.inStock,
     sizes: p.sizes,
+    rating: p.rating?.count ? p.rating : undefined,
     // Not in the card API; only the home page filters use these.
     audience: "women",
     category: "",
@@ -153,38 +223,84 @@ function toProduct(p: ApiProduct): ProductSummary {
   };
 }
 
-const SORT: Record<NonNullable<ProductFilters["sort"]>, string> = {
+const SORT: Record<NonNullable<ProductFilters["sort"]>, "newest" | "price_asc" | "price_desc"> = {
   newest: "newest",
   "price-asc": "price_asc",
   "price-desc": "price_desc",
 };
 
-async function getProductPage(filters: ProductFilters, limit: number) {
-  const { data } = await apiClient.get<Envelope<ApiList<ApiProduct>>>(endpoints.storeProducts, {
-    query: {
-      ...market(),
-      brand: filters.brand,
-      // "all" is the frontend's own tab: no collection filter.
-      collection: filters.collection === ALL_COLLECTION.slug ? undefined : filters.collection,
-      sort: filters.sort ? SORT[filters.sort] : undefined,
-      sizes: filters.sizes?.length ? filters.sizes : undefined,
-      minPrice: filters.minPrice,
-      maxPrice: filters.maxPrice,
-      search: filters.q,
-      page: filters.page ?? 1,
-      limit,
-    },
+/** The API's own product-list params, for callers (the home page) that need more than ProductFilters. */
+export type StoreProductQuery = {
+  brand?: string;
+  collection?: string;
+  /** Category path, e.g. "women/clothing"; includes everything under it. */
+  category?: string;
+  sort?: "newest" | "trending" | "top_rated" | "price_asc" | "price_desc";
+  sizes?: string[];
+  colors?: string[];
+  /** e.g. "fabric:Lawn|Cotton,occasion:Eid" */
+  attrs?: string;
+  /** Minor units (paisa). */
+  minPrice?: number;
+  maxPrice?: number;
+  minRating?: number;
+  search?: string;
+  page?: number;
+  limit?: number;
+};
+
+async function getProducts(query: StoreProductQuery, logAs?: string) {
+  const params = {
+    ...market(),
+    ...query,
+    sizes: query.sizes?.length ? query.sizes : undefined,
+    colors: query.colors?.length ? query.colors : undefined,
+  };
+  const res = await apiClient.get<Envelope<ApiList<ApiProduct>>>(endpoints.storeProducts, { query: params });
+  if (logAs) logApi(logAs, endpoints.storeProducts, params, res);
+  return res.data;
+}
+
+function getProductPage(filters: ProductFilters, limit: number) {
+  return getProducts({
+    brand: filters.brand,
+    // "all" is the frontend's own tab: no collection filter.
+    collection: filters.collection === ALL_COLLECTION.slug ? undefined : filters.collection,
+    category: filters.category,
+    sort: filters.sort ? SORT[filters.sort] : undefined,
+    sizes: filters.sizes,
+    minPrice: filters.minPrice,
+    maxPrice: filters.maxPrice,
+    search: filters.q,
+    page: filters.page ?? 1,
+    limit,
   });
-  return data;
+}
+
+function toPaginated(list: ApiList<ApiProduct>): Paginated<ProductSummary> {
+  return {
+    items: list.data.map(toProduct),
+    page: list.meta.page,
+    pageSize: list.meta.limit,
+    total: list.meta.total,
+    totalPages: Math.max(1, Math.ceil(list.meta.total / list.meta.limit)),
+  };
+}
+
+/** Product cards with any of the API's filters (home page tabs and filter chips). */
+/** logAs: name for the dev-only API log. */
+export async function fetchProductCards(query: StoreProductQuery, logAs?: string): Promise<Paginated<ProductSummary>> {
+  return toPaginated(await getProducts(query, logAs));
 }
 
 /* Public calls */
 
 /** One page of the brands directory. */
-export async function fetchBrandPage(page: number, limit: number): Promise<Paginated<Brand>> {
-  const { data } = await apiClient.get<Envelope<ApiList<ApiBrand>>>(endpoints.brands, {
-    query: { ...market(), page, limit },
-  });
+export async function fetchBrandPage(page: number, limit: number, logAs?: string): Promise<Paginated<Brand>> {
+  const params = { ...market(), page, limit };
+  const res = await apiClient.get<Envelope<ApiList<ApiBrand>>>(endpoints.brands, { query: params });
+  if (logAs) logApi(logAs, endpoints.brands, params, res);
+  const { data } = res;
   // Older servers leave productCount out; fill it from each brand's product total.
   const items = await Promise.all(
     data.data.map(async (b) => {
@@ -203,8 +319,8 @@ export async function fetchBrandPage(page: number, limit: number): Promise<Pagin
 }
 
 /** Every brand (sitemap, static params). The API caps a page at 100. */
-export async function fetchBrands(): Promise<Brand[]> {
-  return (await fetchBrandPage(1, 100)).items;
+export async function fetchBrands(logAs?: string): Promise<Brand[]> {
+  return (await fetchBrandPage(1, 100, logAs)).items;
 }
 
 /** Throws ApiError 404 when the brand doesn't exist. */
@@ -273,20 +389,15 @@ export async function fetchCollection(slug: string): Promise<Collection> {
 /* Product listings (brand and collection pages) */
 
 export async function fetchStoreProducts(filters: ProductFilters): Promise<Paginated<ProductSummary>> {
-  const pageSize = filters.pageSize ?? 20;
-  const { data, meta } = await getProductPage(filters, pageSize);
-  return {
-    items: data.map(toProduct),
-    page: meta.page,
-    pageSize: meta.limit,
-    total: meta.total,
-    totalPages: Math.max(1, Math.ceil(meta.total / meta.limit)),
-  };
+  return toPaginated(await getProductPage(filters, filters.pageSize ?? 20));
 }
 
 /** No facets endpoint yet: sizes come from the first 100 matching products (sizes filter left off). */
 export async function fetchStoreFacets(filters: ProductFilters): Promise<ProductFacets> {
-  const { data } = await getProductPage({ brand: filters.brand, collection: filters.collection, q: filters.q }, 100);
+  const { data } = await getProductPage(
+    { brand: filters.brand, collection: filters.collection, category: filters.category, q: filters.q },
+    100,
+  );
   const counts = new Map<string, number>();
   for (const p of data) for (const s of p.sizes) counts.set(s, (counts.get(s) ?? 0) + 1);
   const order = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"];
@@ -368,4 +479,113 @@ export async function fetchProduct(slug: string): Promise<Product> {
   // TEMP: remove once the product page is done.
   if (process.env.NODE_ENV === "development") console.log(`[product] ${slug}`, JSON.stringify(res, null, 2));
   return toProductDetail(res.data);
+}
+
+/* Categories */
+
+/** Rail art for the main categories; the API has no icon or tint yet. */
+const CATEGORY_ART: Record<string, Pick<Category, "icon" | "tint">> = {
+  men: { icon: "/images/categories/men.webp", tint: "#c9dcfa" },
+  women: { icon: "/images/categories/women.webp", tint: "#fde8df" },
+  kids: { icon: "/images/categories/kids.webp", tint: "#d6e4fb" },
+  beauty: { icon: "/images/categories/beauty.webp", tint: "#fdd9dd" },
+  jewellery: { icon: "/images/categories/jewelry.webp", tint: "#fdf2c4" },
+  jewelry: { icon: "/images/categories/jewelry.webp", tint: "#fdf2c4" },
+};
+
+/** id = the API path ("women/clothing"): product listings filter by it and product pages point at it. */
+function toCategory(c: ApiCategory): Category {
+  const art = CATEGORY_ART[c.path];
+  return {
+    id: c.path,
+    slug: c.slug,
+    name: c.name,
+    image: mediaUrl(c.image),
+    icon: art?.icon ?? mediaUrl(c.image),
+    tint: art?.tint,
+    children: c.children?.length ? c.children.map(toCategory) : undefined,
+  };
+}
+
+export async function fetchCategoryTree(): Promise<Category[]> {
+  const res = await apiClient.get<Envelope<ApiList<ApiCategory>>>(endpoints.storeCategories, { query: market() });
+  logApi("Category tree (left menu, category pages)", endpoints.storeCategories, market(), res);
+  return res.data.data.map(toCategory);
+}
+
+/* Home page */
+
+export type HomeData = {
+  categories: { category: Category; path: string; productCount: number }[];
+  heroSlides: HeroSlide[];
+  trendingStores: BrandShowcase[];
+};
+
+function bannerHref(link: ApiBanner["link"]): string {
+  const t = link.target;
+  switch (link.type) {
+    case "BRAND":
+      return t?.slug ? routes.brand(t.slug) : routes.brands();
+    case "CATEGORY":
+      return t?.path ? routes.category(t.path.split("/")) : routes.home();
+    case "COLLECTION":
+      return t?.slug ? routes.collection(t.slug) : routes.home();
+    case "PRODUCT":
+      return t?.slug ? routes.product(t.slug) : routes.home();
+    case "SALE":
+      // No sale page yet: the sale's products are listed on the All products page.
+      return routes.collection(ALL_COLLECTION.slug);
+    case "URL":
+      return link.url ?? routes.home();
+  }
+}
+
+function toShowcase(b: ApiBrand): BrandShowcase {
+  const brand = toBrand(b);
+  // The API has one wide banner; it also fills the portrait store card.
+  brand.cover = image(b.banner, `${b.name} collection`, 600, 840);
+  return { brand, products: (b.products ?? []).map(toProduct) };
+}
+
+/** Hero slides from the admin's banners; until any exist, the trending stores fill the slider. */
+function toHeroSlides(home: ApiHome, stores: BrandShowcase[]) {
+  if (!home.banners.length) {
+    return stores.map(({ brand, products }) => ({
+      id: brand.slug,
+      title: brand.name,
+      image: brand.banner,
+      logo: brand.logo,
+      rating: brand.rating,
+      ctaLabel: "Shop all",
+      href: routes.brand(brand.slug),
+      products,
+    }));
+  }
+  return home.banners.map((b) => {
+    const t = b.link.target;
+    return {
+      id: b.id,
+      title: b.title,
+      subtitle: b.subtitle ?? undefined,
+      image: image(b.image, b.title, 1600, 760),
+      logo: image(t?.logo, `${t?.name ?? b.title} logo`, 96, 96),
+      rating: t?.rating?.count ? t.rating : undefined,
+      ctaLabel: b.ctaLabel || "Shop all",
+      href: bannerHref(b.link),
+      products: b.products.map(toProduct),
+    };
+  });
+}
+
+/** GET /store/home: categories, banners and trending stores in one call. */
+export async function fetchHome(): Promise<HomeData> {
+  const res = await apiClient.get<Envelope<ApiHome>>(endpoints.storeHome, { query: market() });
+  logApi("Home (categories, banners, trending stores)", endpoints.storeHome, market(), res);
+  const { data } = res;
+  const trendingStores = data.trendingStores.map(toShowcase);
+  return {
+    categories: data.categories.map((c) => ({ category: toCategory(c), path: c.path, productCount: c.productCount ?? 0 })),
+    heroSlides: toHeroSlides(data, trendingStores),
+    trendingStores,
+  };
 }

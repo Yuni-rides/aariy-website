@@ -1,10 +1,11 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { useMockBrands, useMockCollections, useMocks } from "@/config/env";
+import { useMockBrands, useMockCategories, useMockCollections, useMocks, usesLiveProducts } from "@/config/env";
 import { apiClient, cacheTags, endpoints, isNotFound } from "@/lib/api";
 import * as mock from "@/mocks/handlers";
 import { mockCategories } from "@/mocks/categories";
 import { mockCollections } from "@/mocks/collections";
 import {
+  fetchCategoryTree,
   fetchCollection,
   fetchCollections,
   fetchProduct,
@@ -19,18 +20,21 @@ import type { Category, Collection, Paginated, Product, ProductFacets, ProductFi
  * when the backend reports a change.
  *
  * Integration: set NEXT_PUBLIC_DATA_SOURCE=api. Only the `else` branches run.
- * Brand pages (BRANDS_SOURCE=api) and collection pages (COLLECTIONS_SOURCE=api) can go live first.
+ * Brand (BRANDS_SOURCE), collection (COLLECTIONS_SOURCE), category (CATEGORIES_SOURCE)
+ * and home (HOME_SOURCE) pages can go live first.
  */
 
 /** Whether this listing reads the live storefront API. */
 function isLiveListing(filters: ProductFilters): boolean {
   if (filters.brand) return !useMockBrands;
   if (filters.collection) return !useMockCollections;
+  // Category ids are API paths once the tree is live.
+  if (filters.category) return !useMockCategories;
   return false;
 }
 
-/** Live products can be opened from a brand page or a collection page. */
-const liveProducts = !useMockBrands || !useMockCollections;
+/** Live products can be opened from the home, brand, collection or category pages. */
+const liveProducts = usesLiveProducts;
 
 /** Tabs shown above the collection pages while they run on mock data. */
 const MOCK_TAB_SLUGS = ["all", "new-in", "eid-edit", "wedding", "under-5000"];
@@ -132,6 +136,7 @@ export async function getCategoryTree(): Promise<Category[]> {
   "use cache";
   cacheLife("hours");
   cacheTag(cacheTags.categories);
+  if (!useMockCategories) return fetchCategoryTree();
   if (useMocks) return mockCategories;
   return apiClient.get(endpoints.categories);
 }
