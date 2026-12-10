@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, m } from "framer-motion";
+import { PriceRangeText } from "@/features/locale/components/price-range-text";
 import Form from "next/form";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -202,7 +203,7 @@ export function TrendingProducts({
                           onChange={() => toggle(key, option.value)}
                           className="size-4 accent-accent"
                         />
-                        {option.label}
+                        {key === "price" ? <PriceRangeText value={option.value} /> : option.label}
                       </label>
                     ))}
                   </m.fieldset>

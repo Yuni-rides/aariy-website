@@ -61,8 +61,6 @@ export const usesLiveProducts =
   !useMockBrands || !useMockCollections || !useMockHome || !useMockCategories;
 
 export const storeEnv = {
-  /** PK or US. Sent as ?market= on storefront calls when set; the API defaults to PK. */
-  market: process.env.STORE_MARKET ?? "",
   /** S3 bucket URL put in front of image keys the API returns without a host (e.g. "sellers/…/logo.png"). */
   mediaBaseUrl: (process.env.NEXT_PUBLIC_S3_BASE_URL ?? "").replace(/\/$/, ""),
 } as const;

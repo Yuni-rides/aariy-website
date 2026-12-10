@@ -11,7 +11,7 @@ export function ProductGallery({ images }: { images: ImageAsset[] }) {
   const current = images[active];
 
   return (
-    <div className="flex flex-col-reverse gap-3 md:flex-row">
+    <div className="flex min-w-0 flex-col-reverse gap-3 md:flex-row">
       <ul className="flex gap-3 md:flex-col" aria-label="Product images">
         {images.map((img, i) => (
           <li key={img.url + i}>
@@ -30,7 +30,7 @@ export function ProductGallery({ images }: { images: ImageAsset[] }) {
           </li>
         ))}
       </ul>
-      <div className="relative aspect-[3/4] flex-1 overflow-hidden rounded-card bg-subtle">
+      <div className="relative aspect-[3/4] min-w-0 flex-1 overflow-hidden rounded-card bg-subtle">
         <AnimatePresence mode="popLayout" initial={false}>
           <m.div
             key={current.url + active}

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { routes } from "@/config/routes";
-import { formatMoney } from "@/lib/money";
+import { PriceText } from "@/features/locale/components/price-text";
 import type { CartSellerGroup as Group } from "@/types";
 import { CartLineItem } from "./cart-line-item";
 
@@ -20,7 +20,7 @@ export function CartSellerGroup({ group }: { group: Group }) {
           </Link>
         </h2>
         <p className="text-xs text-muted">
-          Subtotal {formatMoney(group.subtotal)}
+          Subtotal <PriceText value={group.subtotal} />
         </p>
       </header>
       <ul className="divide-y divide-line">

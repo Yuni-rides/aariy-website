@@ -4,6 +4,7 @@ import Form from "next/form";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import { Button } from "@/components/ui";
+import { PriceRangeText } from "@/features/locale/components/price-range-text";
 import { toArray } from "@/lib/utils";
 import type { ProductFacets } from "@/types";
 import { PRICE_RANGES, SORT_OPTIONS, type SearchParams } from "../lib/filters";
@@ -87,7 +88,7 @@ export function FilterForm({ facets, params, total }: FilterFormProps) {
                 defaultChecked={selectedPrice === range.value}
                 className="accent-accent"
               />
-              {range.label}
+              <PriceRangeText value={range.value} />
             </label>
           ))}
         </div>

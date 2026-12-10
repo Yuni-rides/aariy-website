@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { CloseIcon } from "@/components/icons";
+import { PriceRangeText } from "@/features/locale/components/price-range-text";
 import { toArray } from "@/lib/utils";
-import { PRICE_RANGES, buildQuery, hasActiveFilters, type SearchParams } from "../lib/filters";
+import { buildQuery, hasActiveFilters, type SearchParams } from "../lib/filters";
 
 /**
  * Removable chips for the current filters. Plain links: no client JS.
@@ -30,7 +31,7 @@ export function ActiveFilters({
       href: basePath + buildQuery(params, { size: sizes.filter((x) => x !== s), page: undefined }),
     })),
     ...(price
-      ? [{ label: PRICE_RANGES.find((r) => r.value === price)?.label ?? price, href: basePath + buildQuery(params, { price: undefined, page: undefined }) }]
+      ? [{ label: <PriceRangeText value={price} />, href: basePath + buildQuery(params, { price: undefined, page: undefined }) }]
       : []),
   ];
 
@@ -40,7 +41,7 @@ export function ActiveFilters({
     <div className="mb-6 flex flex-wrap items-center gap-2">
       {chips.map((chip) => (
         <Link
-          key={chip.label}
+          key={chip.href}
           href={chip.href}
           scroll={false}
           className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs capitalize hover:border-ink"

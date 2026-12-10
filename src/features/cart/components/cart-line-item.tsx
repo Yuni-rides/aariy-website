@@ -3,7 +3,8 @@
 import Image from "@/components/ui/image";
 import Link from "next/link";
 import { routes } from "@/config/routes";
-import { formatMoney, multiplyMoney } from "@/lib/money";
+import { multiplyMoney } from "@/lib/money";
+import { PriceText } from "@/features/locale/components/price-text";
 import type { CartLine } from "@/types";
 import { useCartStore } from "../store/cart-store";
 
@@ -21,7 +22,7 @@ export function CartLineItem({ line }: { line: CartLine }) {
           <Link href={routes.product(line.productSlug)} className="text-sm font-medium hover:text-accent">
             {line.name}
           </Link>
-          <p className="text-sm font-medium">{formatMoney(multiplyMoney(line.unitPrice, line.quantity))}</p>
+          <p className="text-sm font-medium"><PriceText value={multiplyMoney(line.unitPrice, line.quantity)} /></p>
         </div>
         <p className="text-xs text-muted">Size {line.size}</p>
         <div className="mt-auto flex items-center justify-between pt-3">

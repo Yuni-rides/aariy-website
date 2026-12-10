@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { siteConfig } from "@/config/site";
-import { formatMoney, money } from "@/lib/money";
+import { money } from "@/lib/money";
+import { PriceText } from "@/features/locale/components/price-text";
 import type { Money } from "@/types";
 
 type CartSummaryProps = {
@@ -21,7 +22,7 @@ export function CartSummary({ subtotal, shipping, action }: CartSummaryProps) {
       <dl className="flex flex-col gap-2 text-sm">
         <div className="flex justify-between">
           <dt className="text-muted">Subtotal</dt>
-          <dd>{formatMoney(subtotal)}</dd>
+          <dd><PriceText value={subtotal} /></dd>
         </div>
         <div className="flex justify-between">
           <dt className="text-muted">Delivery</dt>
@@ -29,18 +30,18 @@ export function CartSummary({ subtotal, shipping, action }: CartSummaryProps) {
             {shipping
               ? shipping.amount === 0
                 ? "Free"
-                : formatMoney(shipping)
+                : <PriceText value={shipping} />
               : "Calculated at checkout"}
           </dd>
         </div>
         <div className="mt-2 flex justify-between border-t border-line pt-4 text-base font-medium">
           <dt>Total</dt>
-          <dd>{formatMoney(total)}</dd>
+          <dd><PriceText value={total} /></dd>
         </div>
       </dl>
       {remaining > 0 && (
         <p className="rounded-md bg-subtle p-3 text-xs">
-          Add {formatMoney(money(remaining, subtotal.currency))} more for free
+          Add <PriceText value={money(remaining, subtotal.currency)} /> more for free
           delivery.
         </p>
       )}

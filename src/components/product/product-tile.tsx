@@ -2,7 +2,7 @@ import Image from "@/components/ui/image";
 import Link from "next/link";
 import { routes } from "@/config/routes";
 import { WishlistButton } from "@/features/wishlist/components/wishlist-button";
-import { formatMoney } from "@/lib/money";
+import { PriceText } from "@/features/locale/components/price-text";
 import { cn } from "@/lib/utils";
 import type { ProductSummary } from "@/types";
 
@@ -40,7 +40,7 @@ export function ProductTile({
       />
       <Link href={routes.product(product.slug)} className="absolute inset-0">
         <span className="sr-only">
-          {product.name} by {product.brand.name}, {formatMoney(product.price)}
+          {product.name} by {product.brand.name}, <PriceText value={product.price} />
         </span>
       </Link>
       {showWishlist && (
@@ -61,7 +61,7 @@ export function ProductTile({
             : "bottom-1.5 left-1.5 px-2 py-0.5 text-[10px]",
         )}
       >
-        {formatMoney(product.price)}
+        <PriceText value={product.price} />
       </span>
     </article>
   );

@@ -9,7 +9,10 @@ export const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "price-desc", label: "Price: high to low" },
 ];
 
-/** Price buckets in PKR (major units). Stored in the URL as "min-max". */
+/**
+ * Price buckets in PKR (major units), stored in the URL as "min-max" and sent to the API as PKR.
+ * Labels on screen come from PriceRangeText, in the shopper's currency; these are the PKR fallback.
+ */
 export const PRICE_RANGES = [
   { value: "0-5000", label: "Under PKR 5,000" },
   { value: "5000-10000", label: "PKR 5,000 – 10,000" },

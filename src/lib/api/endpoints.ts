@@ -34,6 +34,8 @@ export const endpoints = {
   storeHome: "/store/home",
   /** Live: GET ?market → the whole category tree ({ data: [...] }, each node with children[]). */
   storeCategories: "/store/categories",
+  storeLocale: "/store/locale",
+  storeMarkets: "/store/markets",
   brandShowcases: "/v1/store/brands/showcases",
   brandCollections: (slug: string) => `/v1/store/brands/${slug}/collections`,
   /** Live on the backend; API_BASE_URL is the Postman {{baseUrl}}. */

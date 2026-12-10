@@ -166,8 +166,11 @@ GET ${path}${qs ? `?${qs}` : ""}
 ${JSON.stringify(response, null, 2)}`);
 }
 
-/** ?market= only when STORE_MARKET is set; servers without the field reject it. */
-const market = () => (storeEnv.market ? { market: storeEnv.market } : {});
+/**
+ * Every storefront call sends market=ALL, so all products and stores show whatever country the
+ * shopper picks; prices come back in PKR and the browser converts them (see useLocaleStore).
+ */
+const market = () => ({ market: "ALL" });
 
 /** Full URLs pass through; bare storage keys get the S3 base URL (NEXT_PUBLIC_S3_BASE_URL) in front. */
 function mediaUrl(value: string | null | undefined): string | undefined {
@@ -588,4 +591,24 @@ export async function fetchHome(): Promise<HomeData> {
     heroSlides: toHeroSlides(data, trendingStores),
     trendingStores,
   };
+}
+
+/* Locale (header "Choose your location" picker) */
+
+export type LocaleCountry = { code: string; name: string; flag: string; currency: string; currencyAvailable: boolean };
+/** rate: how much of this currency 1 PKR is worth (USD 0.0036). */
+export type LocaleCurrency = { code: string; name: string; symbol: string; decimals: number; rate: number };
+type ApiLocale = { countries: LocaleCountry[]; currencies: LocaleCurrency[] };
+type ApiMarket = { code: string; name: string; currency: string; acceptingOrders: boolean };
+
+/** GET /store/locale: every country (only used for flags) and every currency with its rate from PKR. */
+export async function fetchLocale(): Promise<ApiLocale> {
+  const res = await apiClient.get<Envelope<ApiLocale>>(endpoints.storeLocale);
+  return res.data;
+}
+
+/** GET /store/markets: the countries we deliver to (acceptingOrders) and each one's default currency. */
+export async function fetchMarkets(): Promise<ApiMarket[]> {
+  const res = await apiClient.get<Envelope<ApiList<ApiMarket>>>(endpoints.storeMarkets, { query: { limit: 100 } });
+  return res.data.data;
 }

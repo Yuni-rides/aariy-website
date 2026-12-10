@@ -4,10 +4,11 @@ import { SearchIcon, UserIcon } from "@/components/icons";
 import { routes } from "@/config/routes";
 import { siteConfig } from "@/config/site";
 import { WishlistLink } from "@/features/wishlist/components/wishlist-link";
-import { getCurrentCustomer } from "@/services";
+import { getCurrentCustomer, getLocaleOptions } from "@/services";
 import { AccountLink } from "./account-link";
 import { IconNav } from "./icon-nav";
 import { Logo } from "./logo";
+import { MarketPicker } from "./market-picker";
 
 const pillButton =
   "relative inline-flex size-9 items-center justify-center rounded-full text-muted hover:bg-subtle hover:text-ink";
@@ -20,6 +21,10 @@ async function SessionAccountLink() {
       className={pillButton}
     />
   );
+}
+
+async function LocalePicker() {
+  return <MarketPicker {...await getLocaleOptions()} />;
 }
 
 export function SiteHeader() {
@@ -37,6 +42,9 @@ export function SiteHeader() {
         <IconNav />
 
         <div className="flex items-center justify-end gap-2">
+          <Suspense fallback={<MarketPicker countries={[]} currencies={[]} />}>
+            <LocalePicker />
+          </Suspense>
           <div className="flex items-center gap-0.5 rounded-full bg-surface p-1 shadow-pill">
             <Link
               href={routes.search()}

@@ -63,7 +63,8 @@ export default async function ProductPage({
           ]}
         />
       </div>
-      <div className="container-site grid gap-10 lg:grid-cols-[1.2fr_1fr] lg:gap-16">
+      {/* minmax(0, …): the gallery's 3:4 image must not widen its column as the details column grows. */}
+      <div className="container-site grid gap-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-16">
         <ProductGallery images={product.images} />
         <ProductInfo product={product} />
       </div>
