@@ -34,6 +34,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
         )}
         <WishlistButton product={product} className="absolute right-2 top-2" />
         <div className="absolute left-2 top-2 flex flex-col gap-1">
+          {product.sale && <Badge tone="accent">-{product.sale.percent}%</Badge>}
           {product.isNew && <Badge className="bg-surface">New</Badge>}
           {!product.inStock && <Badge tone="danger">Sold out</Badge>}
         </div>
@@ -45,7 +46,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
             {product.name}
           </Link>
         </h3>
-        <Price price={product.price} compareAt={product.compareAtPrice} />
+        <Price price={product.price} compareAt={product.compareAtPrice} percent={product.sale ? null : undefined} />
       </div>
     </article>
   );

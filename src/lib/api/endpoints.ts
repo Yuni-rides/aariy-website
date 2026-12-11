@@ -34,6 +34,10 @@ export const endpoints = {
   storeHome: "/store/home",
   /** Live: GET ?market → the whole category tree ({ data: [...] }, each node with children[]). */
   storeCategories: "/store/categories",
+  /** Live: GET ?market=ALL → sales running now (highest discount first, then ending soonest). */
+  storeSales: "/store/sales",
+  /** Live: GET ?market=ALL → one sale; 404 "This sale is not running" when it ended or is off. */
+  storeSale: (slug: string) => `/store/sales/${slug}`,
   storeLocale: "/store/locale",
   storeMarkets: "/store/markets",
   brandShowcases: "/v1/store/brands/showcases",
@@ -52,11 +56,33 @@ export const endpoints = {
      */
     refresh: "/store/auth/refresh",
   },
-  checkout: "/v1/store/checkout",
-  orders: "/v1/store/orders",
-  order: (orderNumber: string) => `/v1/store/orders/${orderNumber}`,
-  returns: (orderNumber: string) => `/v1/store/orders/${orderNumber}/returns`,
-  supportTickets: "/v1/store/support/tickets",
+  /**
+   * Buyer commerce (doc "Storefront APIs: Cart, Checkout, Orders aur Account", Dec 2026).
+   * Cart works for guests (X-Cart-Token) and buyers (Bearer); everything else needs a buyer token
+   * except the province / city lists.
+   */
+  cart: "/store/cart",
+  cartItems: "/store/cart/items",
+  cartItem: (variantId: string) => `/store/cart/items/${variantId}`,
+  cartMerge: "/store/cart/merge",
+  /** POST, buyer token + Idempotency-Key. Orders are always market PK, in PKR. */
+  checkout: "/store/checkout",
+  orders: "/store/orders",
+  order: (orderNumber: string) => `/store/orders/${encodeURIComponent(orderNumber)}`,
+  confirmCod: (orderNumber: string) => `/store/orders/${encodeURIComponent(orderNumber)}/confirm-cod`,
+  cancelOrder: (orderNumber: string) => `/store/orders/${encodeURIComponent(orderNumber)}/cancel`,
+  returns: (orderNumber: string) => `/store/orders/${encodeURIComponent(orderNumber)}/returns`,
+  myReturns: "/store/returns",
+  wishlist: "/store/wishlist",
+  wishlistItem: (productId: string) => `/store/wishlist/${productId}`,
+  addresses: "/store/me/addresses",
+  address: (id: string) => `/store/me/addresses/${id}`,
+  deletionRequest: "/store/me/deletion-request",
+  /** POST multipart { purpose: RETURN_EVIDENCE | PROFILE_IMAGE, file | files (≤5) }, buyer token → { data: [{ key, fileId, url }] }. */
+  mediaUpload: "/media/upload",
+  /** Public: GET ?countryCode=PK; GET ?regionId&isActive=true&search. */
+  provinces: "/provinces",
+  cities: "/cities",
   sellerApplications: "/v1/store/seller-applications",
   /** Live on the backend; Become a seller signs the brand up straight away. */
   sellerAuth: {

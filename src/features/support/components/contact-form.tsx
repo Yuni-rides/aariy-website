@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { Button, Field, Input, PhoneInput, Textarea } from "@/components/ui";
 import { contactAction, type ContactState } from "../actions";
 
-/** Creates a support ticket visible in the admin portal (SOW §3.9). */
+/** Emails the message to the support inbox (support tickets are on hold until the API flow is settled). */
 export function ContactForm() {
   const [state, formAction, pending] = useActionState<ContactState, FormData>(contactAction, null);
   const errors = state && !state.ok ? (state.fieldErrors ?? {}) : {};
@@ -15,7 +15,7 @@ export function ContactForm() {
       <div role="status" className="rounded-card border border-line bg-surface p-6">
         <p className="font-display text-2xl">Message sent</p>
         <p className="mt-2 text-sm text-muted">
-          Your ticket number is <strong className="text-ink">{state.data.ticketId}</strong>. We reply within one business day.
+          Thanks for getting in touch. We reply by email within one business day.
         </p>
       </div>
     );

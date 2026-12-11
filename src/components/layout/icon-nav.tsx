@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, type ComponentType, type SVGProps } from "react";
+import { Suspense, useEffect, type ComponentType, type SVGProps } from "react";
 import {
   CartIcon,
   GridIcon,
@@ -13,7 +13,7 @@ import {
   TagIcon,
 } from "@/components/icons";
 import { iconNav, type IconNavKey } from "@/config/navigation";
-import { cartCount, useCartStore } from "@/features/cart/store/cart-store";
+import { ensureCartLoaded, useCartStore } from "@/features/cart/store/cart-store";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { cn } from "@/lib/utils";
 
@@ -33,8 +33,12 @@ function isActive(pathname: string | null, href: string) {
 }
 
 function CartBadge() {
-  const stored = useCartStore((s) => cartCount(s.lines));
+  const stored = useCartStore((s) => s.count);
   const count = useHydrated() ? stored : 0;
+  // Once per visit, so a signed-in buyer's basket (kept on the API) shows its real count.
+  useEffect(() => {
+    ensureCartLoaded();
+  }, []);
   if (count === 0) return null;
   return (
     <span className="absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-accent text-[9px] font-semibold text-accent-ink">

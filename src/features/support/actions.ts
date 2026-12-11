@@ -5,21 +5,25 @@ import { mailEnv } from "@/config/env";
 import { sendFormMail } from "@/lib/mail";
 import { optionalPhoneSchema, phoneFromForm } from "@/lib/phone";
 import { formValues, toFieldErrors } from "@/lib/validation";
-import { createSupportTicket } from "@/services";
 import type { ActionResult } from "@/types";
 
 const contactSchema = z.object({
-  name: z.string().trim().min(2, "Enter your name"),
+  name: z.string().trim().min(2, "Enter your name").max(120),
   email: z.email("Enter a valid email"),
   phone: optionalPhoneSchema,
-  orderNumber: z.string().trim().optional(),
-  message: z.string().trim().min(10, "Tell us a little more (at least 10 characters)").max(2000),
+  orderNumber: z.string().trim().max(60).optional(),
+  message: z.string().trim().min(10, "Tell us a little more (at least 10 characters)").max(4000),
 });
 
-export type ContactState = ActionResult<{ ticketId: string }> | null;
+export type ContactState = ActionResult<null> | null;
 
+/** Contact us: the message goes to the support inbox by email. */
 export async function contactAction(_prev: ContactState, formData: FormData): Promise<ContactState> {
-  const parsed = contactSchema.safeParse({ ...Object.fromEntries(formData), phone: phoneFromForm(formData) });
+  const parsed = contactSchema.safeParse({
+    ...Object.fromEntries(formData),
+    orderNumber: formData.get("orderNumber") || undefined,
+    phone: phoneFromForm(formData),
+  });
   if (!parsed.success) {
     return {
       ok: false,
@@ -30,7 +34,6 @@ export async function contactAction(_prev: ContactState, formData: FormData): Pr
   }
   const { name, email, phone, orderNumber, message } = parsed.data;
   try {
-    const { ticketId } = await createSupportTicket(parsed.data);
     await sendFormMail({
       to: mailEnv.contactTo,
       fromName: "Aariy Support",
@@ -39,7 +42,6 @@ export async function contactAction(_prev: ContactState, formData: FormData): Pr
       subheading: "Submitted through the Contact us form on the Aariy website.",
       replyTo: email,
       rows: [
-        { label: "Ticket number", value: ticketId },
         { label: "Name", value: name },
         { label: "Email", value: email },
         ...(phone ? [{ label: "Phone", value: phone }] : []),
@@ -47,7 +49,7 @@ export async function contactAction(_prev: ContactState, formData: FormData): Pr
         { label: "Message", value: message },
       ],
     });
-    return { ok: true, data: { ticketId } };
+    return { ok: true, data: null };
   } catch (error) {
     console.error("[support] contact message failed:", error);
     return { ok: false, error: "We couldn't send your message. Please try again.", values: formValues(formData) };

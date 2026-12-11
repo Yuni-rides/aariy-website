@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 import { routes } from "@/config/routes";
 import {
@@ -40,6 +40,8 @@ export default async function CollectionPage({
   searchParams,
 }: PageProps<"/collections/[slug]">) {
   const { slug } = await params;
+  // Old menu link: sales have their own page now.
+  if (slug === "sale") permanentRedirect(routes.sales());
   const [collection, tabs] = await Promise.all([getCollectionBySlug(slug), listCollectionTabs()]);
   if (!collection) notFound();
 

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { routes } from "@/config/routes";
 import { clearSessionToken, setSession } from "@/lib/session";
-import { requestOtp, verifyOtp } from "@/services";
+import { mergeGuestCart, requestOtp, syncWishlist, verifyOtp } from "@/services";
 
 export type OtpState =
   | { step: "email"; email?: string; error?: string }
@@ -72,8 +72,11 @@ export async function otpAction(
   if (!code.success)
     return { ...prev, resent: false, error: "Enter the 6-digit code" };
 
+  let token: string;
   try {
-    await setSession(await verifyOtp(prev.email, code.data));
+    const session = await verifyOtp(prev.email, code.data);
+    await setSession(session);
+    token = session.token;
   } catch {
     return {
       ...prev,
@@ -81,10 +84,28 @@ export async function otpAction(
       error: "That code is incorrect or has expired.",
     };
   }
+  await carryOverGuestData(formData, token);
   redirect(safeNext(formData.get("next")));
 }
 
 export async function signOutAction() {
   await clearSessionToken();
   redirect(routes.home());
+}
+
+/**
+ * Right after sign-in: the guest basket joins the buyer's basket (POST /store/cart/merge) and
+ * products saved as a guest go to the buyer's wishlist. A failure here must not block sign-in.
+ */
+async function carryOverGuestData(formData: FormData, token: string) {
+  const cartToken = String(formData.get("cartToken") ?? "").slice(0, 500);
+  const wishlistIds = String(formData.get("wishlistIds") ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter((id) => /^[\w-]{1,100}$/.test(id))
+    .slice(0, 200);
+  await Promise.all([
+    cartToken ? mergeGuestCart(cartToken, token).catch((e) => console.error("[auth] cart merge failed:", e)) : null,
+    wishlistIds.length ? syncWishlist(wishlistIds, token).catch((e) => console.error("[auth] wishlist sync failed:", e)) : null,
+  ]);
 }

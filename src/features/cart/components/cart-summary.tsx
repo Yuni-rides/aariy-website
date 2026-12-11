@@ -1,51 +1,50 @@
+"use client";
+
 import type { ReactNode } from "react";
-import { siteConfig } from "@/config/site";
-import { money } from "@/lib/money";
 import { PriceText } from "@/features/locale/components/price-text";
-import type { Money } from "@/types";
+import { useLocale } from "@/features/locale/store";
+import type { Cart } from "@/types";
 
-type CartSummaryProps = {
-  subtotal: Money;
-  shipping?: Money;
-  action?: ReactNode;
-};
-
-export function CartSummary({ subtotal, shipping, action }: CartSummaryProps) {
-  const remaining = siteConfig.freeShippingThreshold - subtotal.amount;
-  const total = shipping
-    ? money(subtotal.amount + shipping.amount, subtotal.currency)
-    : subtotal;
+/** Totals exactly as the API priced them; nothing is added up here. */
+export function CartSummary({ cart, action }: { cart: Cart; action?: ReactNode }) {
+  const { totals } = cart;
+  const { currency } = useLocale();
+  const rows = [
+    { label: "Items", value: totals.items },
+    { label: "Delivery", value: totals.delivery, free: true },
+    { label: "Other charges", value: totals.surcharges, optional: true },
+    { label: "Tax", value: totals.tax, optional: true },
+    { label: "Duties", value: totals.duties, optional: true },
+  ].filter((r) => !r.optional || r.value.amount > 0);
 
   return (
     <div className="flex flex-col gap-4 rounded-card border border-line bg-surface p-6">
       <h2 className="font-display text-2xl">Order summary</h2>
       <dl className="flex flex-col gap-2 text-sm">
-        <div className="flex justify-between">
-          <dt className="text-muted">Subtotal</dt>
-          <dd><PriceText value={subtotal} /></dd>
-        </div>
-        <div className="flex justify-between">
-          <dt className="text-muted">Delivery</dt>
-          <dd>
-            {shipping
-              ? shipping.amount === 0
-                ? "Free"
-                : <PriceText value={shipping} />
-              : "Calculated at checkout"}
-          </dd>
-        </div>
+        {rows.map((r) => (
+          <div key={r.label} className="flex justify-between">
+            <dt className="text-muted">{r.label}</dt>
+            <dd>{r.free && r.value.amount === 0 ? "Free" : <PriceText value={r.value} />}</dd>
+          </div>
+        ))}
         <div className="mt-2 flex justify-between border-t border-line pt-4 text-base font-medium">
           <dt>Total</dt>
-          <dd><PriceText value={total} /></dd>
+          <dd>
+            <PriceText value={totals.grandTotal} />
+          </dd>
         </div>
       </dl>
-      {remaining > 0 && (
-        <p className="rounded-md bg-subtle p-3 text-xs">
-          Add <PriceText value={money(remaining, subtotal.currency)} /> more for free
-          delivery.
-        </p>
+      {cart.problems.length > 0 && (
+        <ul role="alert" className="flex flex-col gap-1 rounded-md bg-danger/5 p-3 text-xs text-danger">
+          {cart.problems.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
       )}
       {action}
+      <p className="text-center text-xs text-muted">
+        {currency.code !== "PKR" && "Prices in other currencies are approximate. "}You will be charged in PKR.
+      </p>
     </div>
   );
 }

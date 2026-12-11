@@ -28,6 +28,20 @@ export type Audience = "women" | "men" | "kids";
 
 export type ProductRating = { average: number; count: number };
 
+export type ProductSale = { name: string; slug: string; percent: number };
+
+/** A sale running now (GET /store/sales). Prices arrive already discounted. */
+export type Sale = {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  image?: ImageAsset;
+  discountPercent: number;
+  startsAt: string;
+  endsAt: string;
+};
+
 /** Lightweight shape used in grids and cards. */
 export type ProductSummary = {
   id: string;
@@ -36,6 +50,8 @@ export type ProductSummary = {
   brand: BrandSummary;
   price: Money;
   compareAtPrice?: Money;
+  /** The running sale this price comes from (for the "-30%" badge). */
+  sale?: ProductSale;
   image: ImageAsset;
   hoverImage?: ImageAsset;
   isNew: boolean;
@@ -71,6 +87,10 @@ export type SortOption = "newest" | "price-asc" | "price-desc";
 
 export type ProductFilters = {
   collection?: string;
+  /** One sale's products (sale slug). */
+  sale?: string;
+  /** Products in any running sale (the Sale page). */
+  onSale?: boolean;
   /** Category id; matches products filed under it or any of its children. */
   category?: string;
   brand?: string;

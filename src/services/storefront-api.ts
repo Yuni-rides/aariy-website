@@ -15,6 +15,7 @@ import type {
   ProductFacets,
   ProductFilters,
   ProductSummary,
+  Sale,
 } from "@/types";
 import { routes } from "@/config/routes";
 
@@ -24,9 +25,9 @@ import { routes } from "@/config/routes";
  * Everything here maps the API's shapes onto the types the UI already uses.
  */
 
-type Envelope<T> = { status: boolean; code: string; message: string; data: T };
-type ApiList<T> = { data: T[]; meta: { page: number; limit: number; total: number } };
-type ApiMoney = { amountMinor: number; currency: string };
+export type Envelope<T> = { status: boolean; code: string; message: string; data: T };
+export type ApiList<T> = { data: T[]; meta: { page: number; limit: number; total: number } };
+export type ApiMoney = { amountMinor: number; currency: string };
 
 type ApiBrand = {
   name: string;
@@ -55,7 +56,7 @@ type ApiCollection = {
   seo?: { title?: string | null; description?: string | null };
 };
 
-type ApiProduct = {
+export type ApiProduct = {
   id: string;
   slug: string;
   name: string;
@@ -134,6 +135,7 @@ type ApiProductDetail = {
   sizeChart: { unit: string; columns: string[]; rows: string[][] } | null;
   deliveryPromise?: { dispatchBy?: { from: string; to: string } | null } | null;
   soldBy?: string;
+  sale?: { name: string; slug: string; percent: number } | null;
 };
 
 /** Slug of the admin collection that earns the "New" badge. Confirm with the backend if it changes. */
@@ -173,7 +175,7 @@ ${JSON.stringify(response, null, 2)}`);
 const market = () => ({ market: "ALL" });
 
 /** Full URLs pass through; bare storage keys get the S3 base URL (NEXT_PUBLIC_S3_BASE_URL) in front. */
-function mediaUrl(value: string | null | undefined): string | undefined {
+export function mediaUrl(value: string | null | undefined): string | undefined {
   if (!value) return undefined;
   if (/^https?:\/\//.test(value)) return value;
   return storeEnv.mediaBaseUrl ? `${storeEnv.mediaBaseUrl}/${value.replace(/^\//, "")}` : undefined;
@@ -184,7 +186,7 @@ function image(value: string | null | undefined, alt: string, width: number, hei
   return url ? { url, alt, width, height } : undefined;
 }
 
-function toMoney(value: ApiMoney): Money {
+export function toMoney(value: ApiMoney): Money {
   return { amount: value.amountMinor, currency: value.currency as CurrencyCode };
 }
 
@@ -204,7 +206,7 @@ function toBrand(b: ApiBrand): Brand {
   };
 }
 
-function toProduct(p: ApiProduct): ProductSummary {
+export function toProduct(p: ApiProduct): ProductSummary {
   return {
     id: p.id,
     slug: p.slug,
@@ -212,6 +214,7 @@ function toProduct(p: ApiProduct): ProductSummary {
     brand: { id: p.brand.slug, slug: p.brand.slug, name: p.brand.name, verified: p.brand.isVerified },
     price: toMoney(p.price),
     compareAtPrice: p.compareAtPrice ? toMoney(p.compareAtPrice) : undefined,
+    sale: p.sale ?? undefined,
     image: image(p.image, p.name, 800, 1000) ?? { url: PLACEHOLDER_IMAGE, alt: p.name, width: 800, height: 1000 },
     isNew: p.collections?.some((c) => c.slug === NEW_IN_SLUG) ?? false,
     inStock: p.inStock,
@@ -248,6 +251,10 @@ export type StoreProductQuery = {
   maxPrice?: number;
   minRating?: number;
   search?: string;
+  /** One sale's products. */
+  sale?: string;
+  /** Products in any running sale. */
+  onSale?: boolean;
   page?: number;
   limit?: number;
 };
@@ -275,6 +282,8 @@ function getProductPage(filters: ProductFilters, limit: number) {
     minPrice: filters.minPrice,
     maxPrice: filters.maxPrice,
     search: filters.q,
+    sale: filters.sale,
+    onSale: filters.onSale || undefined,
     page: filters.page ?? 1,
     limit,
   });
@@ -389,6 +398,44 @@ export async function fetchCollection(slug: string): Promise<Collection> {
   return toCollection(data);
 }
 
+/* Sales */
+
+type ApiSale = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  image: string | null;
+  discountPercent: number;
+  startsAt: string;
+  endsAt: string;
+};
+
+function toSale(s: ApiSale): Sale {
+  return {
+    id: s.id,
+    name: s.name,
+    slug: s.slug,
+    description: s.description ?? undefined,
+    image: image(s.image, s.name, 1200, 600),
+    discountPercent: s.discountPercent,
+    startsAt: s.startsAt,
+    endsAt: s.endsAt,
+  };
+}
+
+/** GET /store/sales: only sales running now; upcoming sales aren't listed. */
+export async function fetchSales(): Promise<Sale[]> {
+  const { data } = await apiClient.get<Envelope<ApiSale[]>>(endpoints.storeSales, { query: market() });
+  return data.map(toSale);
+}
+
+/** Throws ApiError 404 ("This sale is not running") once it has ended or is switched off. */
+export async function fetchSale(slug: string): Promise<Sale> {
+  const { data } = await apiClient.get<Envelope<ApiSale>>(endpoints.storeSale(slug), { query: market() });
+  return toSale(data);
+}
+
 /* Product listings (brand and collection pages) */
 
 export async function fetchStoreProducts(filters: ProductFilters): Promise<Paginated<ProductSummary>> {
@@ -398,7 +445,7 @@ export async function fetchStoreProducts(filters: ProductFilters): Promise<Pagin
 /** No facets endpoint yet: sizes come from the first 100 matching products (sizes filter left off). */
 export async function fetchStoreFacets(filters: ProductFilters): Promise<ProductFacets> {
   const { data } = await getProductPage(
-    { brand: filters.brand, collection: filters.collection, category: filters.category, q: filters.q },
+    { brand: filters.brand, collection: filters.collection, category: filters.category, q: filters.q, sale: filters.sale, onSale: filters.onSale },
     100,
   );
   const counts = new Map<string, number>();
@@ -447,6 +494,7 @@ function toProductDetail(p: ApiProductDetail): Product {
     images: images.length ? images : [{ url: PLACEHOLDER_IMAGE, alt: p.name, width: 800, height: 1000 }],
     price: cheapest ? toMoney(cheapest.price) : { amount: 0, currency: "PKR" },
     compareAtPrice: cheapest?.compareAtPrice ? toMoney(cheapest.compareAtPrice) : undefined,
+    sale: p.sale ?? undefined,
     isNew: collections.some((c) => c.slug === NEW_IN_SLUG),
     inStock: p.variants.some((v) => v.available > 0),
     // The category tree is still mocked, so the breadcrumb falls back to Home.
@@ -536,8 +584,7 @@ function bannerHref(link: ApiBanner["link"]): string {
     case "PRODUCT":
       return t?.slug ? routes.product(t.slug) : routes.home();
     case "SALE":
-      // No sale page yet: the sale's products are listed on the All products page.
-      return routes.collection(ALL_COLLECTION.slug);
+      return t?.slug ? routes.sale(t.slug) : routes.sales();
     case "URL":
       return link.url ?? routes.home();
   }

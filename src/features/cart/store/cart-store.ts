@@ -2,78 +2,111 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { multiplyMoney, sumMoney } from "@/lib/money";
-import type { CartLine, CartSellerGroup } from "@/types";
+import type { Cart, ImageAsset } from "@/types";
+import {
+  addToCartAction,
+  loadCartAction,
+  removeCartItemAction,
+  updateCartItemAction,
+  type CartActionResult,
+} from "../actions";
 
 /**
- * Client basket, persisted to localStorage for the static phase.
- * Integration: when the basket API exists, keep this interface and make
- * each action call the API (optimistic update + server reconciliation).
- * Totals shown here are estimates; the server recalculates at checkout.
+ * The basket lives on the API (totals, stock, delivery are the server's). The browser keeps:
+ * - the guest cart token (sent as X-Cart-Token until the shopper signs in; merged at sign-in),
+ * - each line's image (the cart API sends none),
+ * - the piece count, so the header badge shows before the basket loads.
  */
 type CartState = {
-  lines: CartLine[];
-  addItem: (line: Omit<CartLine, "quantity">, quantity?: number) => void;
-  updateQuantity: (variantId: string, quantity: number) => void;
-  removeItem: (variantId: string) => void;
-  clear: () => void;
+  cartToken: string | null;
+  images: Record<string, ImageAsset>;
+  count: number;
+  cart: Cart | null;
+  status: "idle" | "loading" | "ready" | "error";
+  error: string | null;
+  /** Variant being changed, to disable its stepper. */
+  busy: string | null;
+  load: () => Promise<void>;
+  add: (variantId: string, quantity: number, image?: ImageAsset) => Promise<{ ok: boolean; error?: string }>;
+  setQuantity: (variantId: string, quantity: number) => Promise<void>;
+  remove: (variantId: string) => Promise<void>;
+  /** After an order is placed the server empties the basket; reload it. */
+  reset: () => void;
 };
 
 export const useCartStore = create<CartState>()(
   persist(
-    (set) => ({
-      lines: [],
-      addItem: (line, quantity = 1) =>
-        set((state) => {
-          const existing = state.lines.find((l) => l.variantId === line.variantId);
-          if (existing) {
-            return {
-              lines: state.lines.map((l) =>
-                l.variantId === line.variantId ? { ...l, quantity: Math.min(l.quantity + quantity, l.maxQuantity) } : l,
-              ),
-            };
-          }
-          return { lines: [...state.lines, { ...line, quantity: Math.min(quantity, line.maxQuantity) }] };
-        }),
-      updateQuantity: (variantId, quantity) =>
-        set((state) => ({
-          lines:
-            quantity <= 0
-              ? state.lines.filter((l) => l.variantId !== variantId)
-              : state.lines.map((l) => (l.variantId === variantId ? { ...l, quantity: Math.min(quantity, l.maxQuantity) } : l)),
-        })),
-      removeItem: (variantId) => set((state) => ({ lines: state.lines.filter((l) => l.variantId !== variantId) })),
-      clear: () => set({ lines: [] }),
-    }),
+    (set, get) => {
+      function apply(result: CartActionResult) {
+        if (!result.ok) {
+          set({ error: result.error, busy: null, status: get().cart ? "ready" : "error" });
+          return;
+        }
+        const keep = new Set(result.cart.groups.flatMap((g) => g.lines.map((l) => l.variantId)));
+        const images = Object.fromEntries(Object.entries(get().images).filter(([id]) => keep.has(id)));
+        set({
+          cart: result.cart,
+          // Signed in: the basket follows the buyer's token and the guest token is done with.
+          cartToken: result.signedIn ? null : result.cartToken,
+          images,
+          count: result.cart.count,
+          status: "ready",
+          error: null,
+          busy: null,
+        });
+      }
+
+      return {
+        cartToken: null,
+        images: {},
+        count: 0,
+        cart: null,
+        status: "idle",
+        error: null,
+        busy: null,
+        load: async () => {
+          set({ status: get().cart ? "ready" : "loading" });
+          apply(await loadCartAction(get().cartToken));
+        },
+        add: async (variantId, quantity, image) => {
+          if (image) set({ images: { ...get().images, [variantId]: image } });
+          const result = await addToCartAction(get().cartToken, variantId, quantity);
+          apply(result);
+          return result.ok ? { ok: true } : { ok: false, error: result.error };
+        },
+        setQuantity: async (variantId, quantity) => {
+          set({ busy: variantId, error: null });
+          apply(await updateCartItemAction(get().cartToken, variantId, quantity));
+        },
+        remove: async (variantId) => {
+          set({ busy: variantId, error: null });
+          apply(await removeCartItemAction(get().cartToken, variantId));
+        },
+        reset: () => set({ cart: null, count: 0, status: "idle" }),
+      };
+    },
     {
       name: "aariy-cart",
-      version: 1,
-      // Hydrates synchronously on the client when the store is created, so an
-      // early "Add to basket" can never overwrite the saved basket.
+      // v1 kept the whole basket in the browser; the API owns it now.
+      version: 2,
+      migrate: () => ({ cartToken: null, images: {}, count: 0 }),
+      partialize: (s) => ({ cartToken: s.cartToken, images: s.images, count: s.count }),
       storage: createJSONStorage(() => localStorage),
     },
   ),
 );
 
+/** Load the basket once per visit (header badge, basket and checkout pages share it). */
+let loading: Promise<void> | null = null;
+export function ensureCartLoaded(): Promise<void> {
+  loading ??= useCartStore.getState().load();
+  return loading;
+}
+
+/** Load it again, e.g. after sign-in merged the guest basket into the buyer's. */
+export function refreshCart(): Promise<void> {
+  loading = null;
+  return ensureCartLoaded();
+}
+
 export { useHydrated } from "@/hooks/use-hydrated";
-
-export function groupLinesByBrand(lines: CartLine[]): CartSellerGroup[] {
-  const groups = new Map<string, CartSellerGroup>();
-  for (const line of lines) {
-    const group = groups.get(line.brand.id) ?? { brand: line.brand, lines: [], subtotal: { amount: 0, currency: line.unitPrice.currency } };
-    group.lines.push(line);
-    groups.set(line.brand.id, group);
-  }
-  return [...groups.values()].map((g) => ({
-    ...g,
-    subtotal: sumMoney(g.lines.map((l) => multiplyMoney(l.unitPrice, l.quantity)), g.subtotal.currency),
-  }));
-}
-
-export function cartSubtotal(lines: CartLine[]) {
-  return sumMoney(lines.map((l) => multiplyMoney(l.unitPrice, l.quantity)));
-}
-
-export function cartCount(lines: CartLine[]) {
-  return lines.reduce((n, l) => n + l.quantity, 0);
-}

@@ -10,14 +10,14 @@ import { Pagination } from "./pagination";
 type ProductListingProps = {
   basePath: string;
   searchParams: Promise<SearchParams>;
-  /** Fixed scope of the listing, e.g. a collection, category or brand. URL filters are applied on top. */
-  scope: Pick<ProductFilters, "collection" | "brand" | "category">;
+  /** Fixed scope of the listing, e.g. a collection, category, brand or sale. URL filters are applied on top. */
+  scope: Pick<ProductFilters, "collection" | "brand" | "category" | "sale" | "onSale">;
   /** The collection comes from tabs above the listing, so it isn't shown as a removable filter. */
   lockCollection?: boolean;
 };
 
 /**
- * Shared listing used by collection, brand and search pages.
+ * Shared listing used by collection, brand, sale and search pages.
  * Reads searchParams, so the page renders it inside <Suspense>;
  * the header and layout above stay in the static shell.
  */

@@ -12,16 +12,15 @@ const LABELS = ["Poor", "Fair", "Good", "Very good", "Excellent"];
 
 function StarPicker({ defaultValue, error }: { defaultValue?: number; error?: string }) {
   const [value, setValue] = useState(defaultValue ?? 0);
-  const [hover, setHover] = useState(0);
-  const shown = hover || value;
+  const shown = value;
 
   return (
     <fieldset>
       <legend className="mb-2 text-sm font-medium">Your rating</legend>
       <div className="flex items-center gap-3">
-        <div className="flex" onMouseLeave={() => setHover(0)}>
+        <div className="flex">
           {[1, 2, 3, 4, 5].map((star) => (
-            <label key={star} className="cursor-pointer p-0.5" onMouseEnter={() => setHover(star)}>
+            <label key={star} className="cursor-pointer p-0.5">
               <input
                 type="radio"
                 name="rating"

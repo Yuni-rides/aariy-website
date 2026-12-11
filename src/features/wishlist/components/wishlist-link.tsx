@@ -4,11 +4,15 @@ import Link from "next/link";
 import { HeartIcon } from "@/components/icons";
 import { routes } from "@/config/routes";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { useWishlistStore } from "../store/wishlist-store";
+import { useEffect } from "react";
+import { ensureWishlistLoaded, useWishlistStore } from "../store/wishlist-store";
 
 /** Header heart with saved-item count. */
 export function WishlistLink({ className }: { className?: string }) {
-  const stored = useWishlistStore((s) => s.items.length);
+  const stored = useWishlistStore((s) => (s.signedIn ? s.serverIds.length : s.items.length));
+  useEffect(() => {
+    ensureWishlistLoaded();
+  }, []);
   const count = useHydrated() ? stored : 0;
   return (
     <Link href={routes.wishlist()} className={className} aria-label={`Wishlist, ${count} saved`}>

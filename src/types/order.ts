@@ -1,71 +1,89 @@
-import type { BrandSummary } from "./brand";
-import type { ImageAsset, Money } from "./common";
+import type { DateRange } from "./cart";
+import type { Money } from "./common";
 
-export type PaymentMethod = "cod" | "card";
+export type PaymentMethod = "COD" | "CARD";
 
 export type OrderStatus =
-  | "pending_payment"
-  | "confirmed"
-  | "accepted"
-  | "dispatched"
-  | "delivered"
-  | "cancelled"
-  | "return_requested"
-  | "refunded";
+  | "AWAITING_COD_CONFIRMATION"
+  | "PENDING_PAYMENT"
+  | "CONFIRMED"
+  | "PARTIALLY_FULFILLED"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "EXPIRED";
 
-export type Address = {
-  fullName: string;
-  phone: string;
-  line1: string;
-  line2?: string;
-  city: string;
-  province: string;
-  postalCode?: string;
+export type OrderSummary = {
+  orderNumber: string;
+  status: OrderStatus;
+  placedAt: string;
+  brands: number;
+  total: Money;
 };
 
-export type OrderLine = {
-  variantId: string;
-  productSlug: string;
+export type OrderItem = {
+  orderLineId: string;
   name: string;
-  size: string;
-  image: ImageAsset;
-  unitPrice: Money;
+  size?: string;
+  color?: string;
   quantity: number;
+  unitPrice: Money;
 };
 
-export type TrackingEvent = {
-  status: OrderStatus;
-  label: string;
-  at: string;
+export type Tracking = {
+  courier: string;
+  trackingNumber: string;
+  url?: string;
+  status: string;
+  /** Shown to the buyer when the parcel is held, e.g. "Address incomplete". */
+  message?: string;
 };
 
-/** One suborder per brand (SOW §19.1). */
+/** One brand's part of an order, with its own status and tracking. */
 export type SubOrder = {
-  id: string;
-  brand: BrandSummary;
-  status: OrderStatus;
-  lines: OrderLine[];
-  subtotal: Money;
-  dispatchWindow: { from: string; to: string };
-  courier?: { name: string; trackingNumber: string };
-  timeline: TrackingEvent[];
+  subOrderNumber: string;
+  brand: string;
+  /** Free text from the API: ACCEPTED, DISPATCHED, DELIVERED… */
+  status: string;
+  dispatchBy?: string | DateRange;
+  deliveryRange?: DateRange;
+  /** Returns can be requested until then. */
+  returnWindowEndsAt?: string;
+  total: Money;
+  items: OrderItem[];
+  tracking: Tracking[];
 };
 
 export type Order = {
   orderNumber: string;
-  placedAt: string;
   status: OrderStatus;
+  placedAt: string;
   paymentMethod: PaymentMethod;
-  shippingAddress: Address;
-  subOrders: SubOrder[];
-  subtotal: Money;
-  shipping: Money;
+  market: string;
   total: Money;
+  delivery: { name: string; city: string; region: string; country: string };
+  subOrders: SubOrder[];
 };
 
-export type OrderSummary = Pick<Order, "orderNumber" | "placedAt" | "status" | "total"> & {
-  itemCount: number;
-  brandCount: number;
+/** POST /store/checkout reply. */
+export type PlacedOrder = {
+  orderNumber: string;
+  status: OrderStatus;
+  grandTotal: Money;
+  payment: { method: PaymentMethod; reference: string | null; redirectUrl: string | null };
+  nextStep?: string;
+  /** Guest orders only: opens this order without signing in (X-Order-Token). Kept server-side. */
+  orderToken?: string | null;
 };
 
-export type ReturnReason = "wrong_size" | "damaged" | "not_as_described" | "changed_mind" | "other";
+export type ReturnReason = "WRONG_SIZE" | "DAMAGED" | "NOT_AS_DESCRIBED" | "OTHER";
+export type RefundMethod = "ORIGINAL_CARD" | "BANK_TRANSFER" | "WALLET";
+
+export type ReturnCase = {
+  caseNumber: string;
+  orderNumber?: string;
+  status: string;
+  reason?: string;
+  createdAt?: string;
+  items: { name: string; quantity: number }[];
+  refund?: Money;
+};

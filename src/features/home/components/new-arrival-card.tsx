@@ -2,12 +2,8 @@ import Image from "@/components/ui/image";
 import Link from "next/link";
 import { CartIcon, StarIcon } from "@/components/icons";
 import { routes } from "@/config/routes";
-import { toMajor } from "@/lib/money";
+import { PriceText } from "@/features/locale/components/price-text";
 import type { ProductSummary } from "@/types";
-
-function formatRs(product: ProductSummary) {
-  return `RS ${toMajor(product.price).toLocaleString("en-PK")}`;
-}
 
 export function NewArrivalCard({ product }: { product: ProductSummary }) {
   const href = routes.product(product.slug);
@@ -21,10 +17,27 @@ export function NewArrivalCard({ product }: { product: ProductSummary }) {
           sizes="(min-width: 768px) 13rem, 11rem"
           className="object-cover object-top transition-transform duration-700 ease-out-soft group-hover:scale-105"
         />
+        {/* Percent from the API's running sale; the price is already discounted. */}
+        {product.sale && (
+          <span className="absolute left-1.5 top-1.5 rounded-full bg-accent px-2 py-0.5 text-[10px] font-medium text-accent-ink">
+            -{product.sale.percent}%
+          </span>
+        )}
       </div>
 
       <div className="mt-2.5 flex items-center gap-2">
-        <p className="text-[0.9375rem] font-medium">{formatRs(product)}</p>
+        <p className="flex flex-wrap items-baseline gap-x-1.5">
+          <span className={product.compareAtPrice ? "text-[0.9375rem] font-medium text-accent" : "text-[0.9375rem] font-medium"}>
+            <span className="sr-only">{product.compareAtPrice ? "Sale price " : "Price "}</span>
+            <PriceText value={product.price} />
+          </span>
+          {product.compareAtPrice && product.compareAtPrice.amount > product.price.amount && (
+            <s className="text-xs text-muted">
+              <span className="sr-only">Original price </span>
+              <PriceText value={product.compareAtPrice} />
+            </s>
+          )}
+        </p>
         {product.rating && (
           <p className="flex items-center gap-1 text-xs text-muted">
             <StarIcon width={14} height={14} className="text-accent" />

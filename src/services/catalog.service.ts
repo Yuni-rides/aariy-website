@@ -9,10 +9,12 @@ import {
   fetchCollection,
   fetchCollections,
   fetchProduct,
+  fetchSale,
+  fetchSales,
   fetchStoreFacets,
   fetchStoreProducts,
 } from "./storefront-api";
-import type { Category, Collection, Paginated, Product, ProductFacets, ProductFilters, ProductSummary } from "@/types";
+import type { Category, Collection, Paginated, Product, ProductFacets, ProductFilters, ProductSummary, Sale } from "@/types";
 
 /**
  * Catalogue reads. Every function is cached with 'use cache' and tagged,
@@ -26,6 +28,8 @@ import type { Category, Collection, Paginated, Product, ProductFacets, ProductFi
 
 /** Whether this listing reads the live storefront API. */
 function isLiveListing(filters: ProductFilters): boolean {
+  // Sales exist only on the API.
+  if (filters.sale || filters.onSale) return true;
   if (filters.brand) return !useMockBrands;
   if (filters.collection) return !useMockCollections;
   // Category ids are API paths once the tree is live.
@@ -125,6 +129,27 @@ export async function getCollectionBySlug(slug: string): Promise<Collection | nu
   try {
     if (!useMockCollections) return await fetchCollection(slug);
     return await apiClient.get<Collection>(endpoints.collection(slug));
+  } catch (error) {
+    if (isNotFound(error)) return null;
+    throw error;
+  }
+}
+
+/** Sales running now. Short cache: a sale can start or end at any minute. */
+export async function listSales(): Promise<Sale[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(cacheTags.sales);
+  return fetchSales();
+}
+
+/** null when the sale has ended, is switched off or doesn't exist (the API answers 404). */
+export async function getSaleBySlug(slug: string): Promise<Sale | null> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(cacheTags.sales);
+  try {
+    return await fetchSale(slug);
   } catch (error) {
     if (isNotFound(error)) return null;
     throw error;
