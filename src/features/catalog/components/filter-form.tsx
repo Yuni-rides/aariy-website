@@ -26,6 +26,7 @@ export function FilterForm({ facets, params, total }: FilterFormProps) {
   const selectedSizes = toArray(params.size);
   const selectedPrice = typeof params.price === "string" ? params.price : "";
   const submit = () => formRef.current?.requestSubmit();
+  const searching = typeof params.q === "string" && params.q.trim() !== "";
 
   return (
     <Form ref={formRef} action={pathname} scroll={false} className="flex flex-col gap-8" onChange={submit}>
@@ -40,10 +41,10 @@ export function FilterForm({ facets, params, total }: FilterFormProps) {
           <span className="text-muted">Sort</span>
           <select
             name="sort"
-            defaultValue={typeof params.sort === "string" ? params.sort : "newest"}
+            defaultValue={typeof params.sort === "string" ? params.sort : searching ? "relevance" : "newest"}
             className="h-10 rounded-md border border-line bg-surface px-2"
           >
-            {SORT_OPTIONS.map((o) => (
+            {SORT_OPTIONS.filter((o) => searching || o.value !== "relevance").map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>

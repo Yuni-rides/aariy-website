@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CartIcon, StarIcon } from "@/components/icons";
 import { routes } from "@/config/routes";
 import { PriceText } from "@/features/locale/components/price-text";
+import { WishlistButton } from "@/features/wishlist/components/wishlist-button";
 import type { ProductSummary } from "@/types";
 
 export function NewArrivalCard({ product }: { product: ProductSummary }) {
@@ -23,6 +24,8 @@ export function NewArrivalCard({ product }: { product: ProductSummary }) {
             -{product.sale.percent}%
           </span>
         )}
+        {/* Saves to /store/wishlist when signed in; guests keep it in the browser until they sign in. */}
+        <WishlistButton product={product} className="absolute right-1 top-1 size-7" />
       </div>
 
       <div className="mt-2.5 flex items-center gap-2">

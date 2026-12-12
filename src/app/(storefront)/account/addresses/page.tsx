@@ -5,17 +5,17 @@ import { deleteAddressAction, setDefaultAddressAction } from "@/features/account
 import { AddressForm } from "@/features/account/components/address-form";
 import { forBuyer } from "@/features/account/lib/require-buyer";
 import { buildMetadata } from "@/lib/seo";
-import { listAddresses, listProvinces } from "@/services";
+import { getAddressRules, listAddresses } from "@/services";
 
 export const metadata = buildMetadata({ title: "Addresses", path: routes.addresses(), noIndex: true });
 
 /** Saved delivery addresses. ?new=1 shows the add form, ?edit=<id> the edit form. */
 async function Addresses({ searchParams }: { searchParams: PageProps<"/account/addresses">["searchParams"] }) {
   const { new: adding, edit } = await searchParams;
-  const [addresses, provinces] = await forBuyer(routes.addresses(), () => Promise.all([listAddresses(), listProvinces()]));
+  const [addresses, countries] = await forBuyer(routes.addresses(), () => Promise.all([listAddresses(), getAddressRules()]));
   const editing = typeof edit === "string" ? addresses.find((a) => a.id === edit) : undefined;
 
-  if (adding || editing) return <AddressForm provinces={provinces} address={editing} />;
+  if (adding || editing) return <AddressForm countries={countries} address={editing} />;
 
   if (addresses.length === 0) {
     return (
@@ -45,7 +45,7 @@ async function Addresses({ searchParams }: { searchParams: PageProps<"/account/a
               )}
               {[a.line1, a.line2].filter(Boolean).join(", ")}
               <br />
-              {[a.cityName, a.regionName ?? a.regionCode, a.postalCode].filter(Boolean).join(", ")}
+              {[a.cityName, a.regionName ?? a.regionCode, a.postalCode, a.countryCode].filter(Boolean).join(", ")}
               <br />
               {a.phone}
             </address>
@@ -57,6 +57,7 @@ async function Addresses({ searchParams }: { searchParams: PageProps<"/account/a
                 <form action={setDefaultAddressAction}>
                   {Object.entries({
                     id: a.id,
+                    countryCode: a.countryCode,
                     fullName: a.fullName,
                     phone: a.phone,
                     line1: a.line1,

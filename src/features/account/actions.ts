@@ -123,7 +123,7 @@ export async function saveAddressAction(_prev: AddressState, formData: FormData)
   if (!parsed.success) return { ok: false, error: "Please check the highlighted fields.", fieldErrors: toFieldErrors(parsed.error), values };
   const id = z.string().min(1).max(100).safeParse(formData.get("id"));
   try {
-    await saveAddress({ ...parsed.data, countryCode: "PK" }, id.success ? id.data : undefined);
+    await saveAddress(parsed.data, id.success ? id.data : undefined);
   } catch (error) {
     return { ok: false, error: failed(error, routes.addresses(), "We couldn't save this address."), values };
   }
@@ -147,6 +147,7 @@ export async function setDefaultAddressAction(formData: FormData): Promise<void>
   const parsed = z
     .object({
       id: z.string().min(1),
+      countryCode: z.string().length(2),
       fullName: z.string(),
       phone: z.string(),
       line1: z.string(),
@@ -160,7 +161,7 @@ export async function setDefaultAddressAction(formData: FormData): Promise<void>
   if (!parsed.success) return;
   const { id, ...address } = parsed.data;
   try {
-    await saveAddress({ ...address, countryCode: "PK", isDefault: true }, id);
+    await saveAddress({ ...address, isDefault: true }, id);
   } catch (error) {
     failed(error, routes.addresses(), "");
   }

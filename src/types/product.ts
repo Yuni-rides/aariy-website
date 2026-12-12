@@ -83,7 +83,18 @@ export type Product = Omit<ProductSummary, "image" | "hoverImage" | "sizes"> & {
   createdAt: string;
 };
 
-export type SortOption = "newest" | "price-asc" | "price-desc";
+/** relevance: the API's own order for a search (no sort sent); best matches and matching brands first. */
+export type SortOption = "relevance" | "newest" | "price-asc" | "price-desc";
+
+/** The search box dropdown (GET /store/home?search= → search). */
+export type SearchSuggestions = {
+  query: string;
+  products: ProductSummary[];
+  productTotal: number;
+  brands: { id: string; name: string; slug: string }[];
+  /** path: the category's place in the tree, e.g. "women/unstitched/lawn". */
+  categories: { id: string; name: string; slug: string; path: string }[];
+};
 
 export type ProductFilters = {
   collection?: string;

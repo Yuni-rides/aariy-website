@@ -4,6 +4,8 @@ import { toArray, toNumber } from "@/lib/utils";
 export type SearchParams = Record<string, string | string[] | undefined>;
 
 export const SORT_OPTIONS: { value: SortOption; label: string }[] = [
+  // Only offered on search results.
+  { value: "relevance", label: "Best match" },
   { value: "newest", label: "Newest" },
   { value: "price-asc", label: "Price: low to high" },
   { value: "price-desc", label: "Price: high to low" },
@@ -29,15 +31,16 @@ export function parseFilters(params: SearchParams): ProductFilters {
   const sort = (Array.isArray(params.sort) ? params.sort[0] : params.sort) as SortOption | undefined;
   const price = Array.isArray(params.price) ? params.price[0] : params.price;
   const [min, max] = (price ?? "").split("-");
+  const q = typeof params.q === "string" ? params.q.trim() || undefined : undefined;
   return {
     collection: typeof params.collection === "string" ? params.collection : undefined,
     sizes: toArray(params.size),
     minPrice: min ? Number(min) * 100 : undefined,
     maxPrice: max ? Number(max) * 100 : undefined,
-    sort: SORT_OPTIONS.some((o) => o.value === sort) ? sort : "newest",
+    sort: SORT_OPTIONS.some((o) => o.value === sort) && (sort !== "relevance" || q) ? sort : q ? "relevance" : "newest",
     page: toNumber(params.page) ?? 1,
     pageSize: PAGE_SIZE,
-    q: typeof params.q === "string" ? params.q.trim() || undefined : undefined,
+    q,
   };
 }
 

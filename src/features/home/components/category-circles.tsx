@@ -64,17 +64,24 @@ export function CategoryCircles({
                   sizes="(min-width: 1280px) 15rem, (min-width: 768px) 20vw, 8rem"
                   className="-z-10 object-cover object-top transition-transform duration-700 ease-out-soft group-hover:scale-105"
                 />
-              ) : (
-                // No photo yet: the category's rail art on its tint.
+              ) : category.icon ? (
+                // No photo yet: the main category's rail art on its tint.
                 <span
                   aria-hidden
                   className="absolute inset-0 -z-10 flex items-center justify-center"
                   style={{ backgroundColor: category.tint ?? "#eeeeef" }}
                 >
-                  {category.icon && (
-                    <Image src={category.icon} alt="" width={160} height={160} className="size-1/2 object-contain" />
-                  )}
+                  <Image src={category.icon} alt="" width={160} height={160} className="size-1/2 object-contain" />
                 </span>
+              ) : (
+                // No photo from the API (image: null): placeholder.
+                <Image
+                  src="/images/placeholders/category.svg"
+                  alt=""
+                  fill
+                  sizes="(min-width: 1280px) 15rem, (min-width: 768px) 20vw, 8rem"
+                  className="-z-10 object-cover"
+                />
               )}
               <span
                 aria-hidden

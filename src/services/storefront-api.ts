@@ -16,6 +16,7 @@ import type {
   ProductFilters,
   ProductSummary,
   Sale,
+  SearchSuggestions,
 } from "@/types";
 import { routes } from "@/config/routes";
 
@@ -229,7 +230,9 @@ export function toProduct(p: ApiProduct): ProductSummary {
   };
 }
 
-const SORT: Record<NonNullable<ProductFilters["sort"]>, "newest" | "price_asc" | "price_desc"> = {
+const SORT: Record<NonNullable<ProductFilters["sort"]>, "newest" | "price_asc" | "price_desc" | undefined> = {
+  // No sort: the API ranks search results by match.
+  relevance: undefined,
   newest: "newest",
   "price-asc": "price_asc",
   "price-desc": "price_desc",
@@ -442,6 +445,22 @@ export async function fetchStoreProducts(filters: ProductFilters): Promise<Pagin
   return toPaginated(await getProductPage(filters, filters.pageSize ?? 20));
 }
 
+type ApiSearch = {
+  query: string;
+  products: ApiProduct[];
+  productTotal: number;
+  brands: { id: string; name: string; slug: string }[];
+  categories: { id: string; name: string; slug: string; path: string }[];
+};
+
+/** GET /store/home?search=: the search box dropdown (products, brands and categories matching the text). */
+export async function fetchSearchSuggestions(search: string): Promise<SearchSuggestions> {
+  const res = await apiClient.get<Envelope<{ search: ApiSearch | null }>>(endpoints.storeHome, { query: { ...market(), search } });
+  const s = res.data.search;
+  if (!s) return { query: search, products: [], productTotal: 0, brands: [], categories: [] };
+  return { query: s.query, products: s.products.map(toProduct), productTotal: s.productTotal, brands: s.brands, categories: s.categories };
+}
+
 /** No facets endpoint yet: sizes come from the first 100 matching products (sizes filter left off). */
 export async function fetchStoreFacets(filters: ProductFilters): Promise<ProductFacets> {
   const { data } = await getProductPage(
@@ -567,7 +586,7 @@ export async function fetchCategoryTree(): Promise<Category[]> {
 /* Home page */
 
 export type HomeData = {
-  categories: { category: Category; path: string; productCount: number }[];
+  categories: { category: Category; path: string; productCount?: number }[];
   heroSlides: HeroSlide[];
   trendingStores: BrandShowcase[];
 };
@@ -634,7 +653,7 @@ export async function fetchHome(): Promise<HomeData> {
   const { data } = res;
   const trendingStores = data.trendingStores.map(toShowcase);
   return {
-    categories: data.categories.map((c) => ({ category: toCategory(c), path: c.path, productCount: c.productCount ?? 0 })),
+    categories: data.categories.map((c) => ({ category: toCategory(c), path: c.path, productCount: c.productCount })),
     heroSlides: toHeroSlides(data, trendingStores),
     trendingStores,
   };
@@ -652,6 +671,20 @@ type ApiMarket = { code: string; name: string; currency: string; acceptingOrders
 export async function fetchLocale(): Promise<ApiLocale> {
   const res = await apiClient.get<Envelope<ApiLocale>>(endpoints.storeLocale);
   return res.data;
+}
+
+export type ApiAddressRules = {
+  country: string;
+  deliversHere: boolean;
+  stateLabel: string;
+  states: { code: string; name: string }[];
+  phone: { country: string; dialCode: string; example: string; exampleE164?: string };
+};
+
+/** GET /store/locale?country=: the address block (states, their label, phone format, whether we deliver there). */
+export async function fetchAddressRules(country: string): Promise<ApiAddressRules | null> {
+  const res = await apiClient.get<Envelope<{ address?: ApiAddressRules | null }>>(endpoints.storeLocale, { query: { country } });
+  return res.data.address ?? null;
 }
 
 /** GET /store/markets: the countries we deliver to (acceptingOrders) and each one's default currency. */

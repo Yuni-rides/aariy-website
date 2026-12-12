@@ -1,6 +1,6 @@
 import { ApiError, apiClient, endpoints } from "@/lib/api";
 import { getOrderToken } from "@/lib/order-tokens";
-import { getSessionToken } from "@/lib/session";
+import { clearSessionToken, getSessionToken } from "@/lib/session";
 import type {
   AddressInput,
   Cart,
@@ -26,7 +26,7 @@ import { mediaUrl, toMoney, toProduct, type ApiList, type ApiMoney, type ApiProd
  * Buyer commerce on the live API (doc "Storefront APIs: Cart, Checkout, Orders aur Account").
  * Per-buyer data: never cached. The buyer token comes from the session cookie; the guest
  * cart token is passed in by the browser, which keeps it in localStorage.
- * Products, cart and wishlist always use market=ALL; orders are placed in market PK (PKR).
+ * Products, cart and wishlist always use market=ALL; checkout sends the delivery country (PK, US) as market.
  */
 
 const ALL = { market: "ALL" } as const;
@@ -134,29 +134,43 @@ function cartResult(data: ApiCart, signedIn: boolean, previous?: string | null):
   return { cart: toCart(data), cartToken: signedIn ? null : (data.cartToken ?? previous ?? null), signedIn };
 }
 
-export async function getCart(cartToken?: string | null): Promise<CartResult> {
+type CartCall = (auth: { token?: string; headers: Record<string, string> }) => Promise<Envelope<ApiCart>>;
+
+/**
+ * Runs a cart call as the buyer, or as a guest with the basket token. The API answers 401 to an
+ * expired or wrong buyer token (it no longer falls back to a guest basket). proxy.ts has already
+ * tried the refresh token before this request, so a 401 here means the session is over: drop it
+ * and make the same call as a guest.
+ */
+async function withCart(cartToken: string | null | undefined, call: CartCall): Promise<CartResult> {
   const { token, signedIn, headers } = await cartAuth(cartToken);
-  const { data } = await apiClient.get<Envelope<ApiCart>>(endpoints.cart, { query: ALL, token, headers });
-  return cartResult(data, signedIn, cartToken);
+  try {
+    const { data } = await call({ token, headers });
+    return cartResult(data, signedIn, cartToken);
+  } catch (error) {
+    if (!signedIn || !(error instanceof ApiError) || error.status !== 401) throw error;
+    await clearSessionToken();
+    const guest: Record<string, string> = cartToken ? { "X-Cart-Token": cartToken } : {};
+    const { data } = await call({ headers: guest });
+    return cartResult(data, false, cartToken);
+  }
+}
+
+export async function getCart(cartToken?: string | null): Promise<CartResult> {
+  return withCart(cartToken, (auth) => apiClient.get<Envelope<ApiCart>>(endpoints.cart, { query: ALL, ...auth }));
 }
 
 export async function addCartItem(cartToken: string | null, variantId: string, quantity: number): Promise<CartResult> {
-  const { token, signedIn, headers } = await cartAuth(cartToken);
-  const { data } = await apiClient.post<Envelope<ApiCart>>(endpoints.cartItems, { variantId, quantity }, { query: ALL, token, headers });
-  return cartResult(data, signedIn, cartToken);
+  return withCart(cartToken, (auth) => apiClient.post<Envelope<ApiCart>>(endpoints.cartItems, { variantId, quantity }, { query: ALL, ...auth }));
 }
 
 /** quantity 0 removes the line. At most 10 per item; the API answers 409 "Only 3 left in stock". */
 export async function setCartItemQuantity(cartToken: string | null, variantId: string, quantity: number): Promise<CartResult> {
-  const { token, signedIn, headers } = await cartAuth(cartToken);
-  const { data } = await apiClient.patch<Envelope<ApiCart>>(endpoints.cartItem(variantId), { quantity }, { query: ALL, token, headers });
-  return cartResult(data, signedIn, cartToken);
+  return withCart(cartToken, (auth) => apiClient.patch<Envelope<ApiCart>>(endpoints.cartItem(variantId), { quantity }, { query: ALL, ...auth }));
 }
 
 export async function removeCartItem(cartToken: string | null, variantId: string): Promise<CartResult> {
-  const { token, signedIn, headers } = await cartAuth(cartToken);
-  const { data } = await apiClient.delete<Envelope<ApiCart>>(endpoints.cartItem(variantId), { query: ALL, token, headers });
-  return cartResult(data, signedIn, cartToken);
+  return withCart(cartToken, (auth) => apiClient.delete<Envelope<ApiCart>>(endpoints.cartItem(variantId), { query: ALL, ...auth }));
 }
 
 /** After sign-in: the guest basket joins the buyer's basket. */
@@ -167,6 +181,7 @@ export async function mergeGuestCart(cartToken: string, token?: string): Promise
 /* Checkout */
 
 export type NewAddress = {
+  countryCode: string;
   fullName: string;
   phone: string;
   line1: string;
@@ -196,12 +211,12 @@ type ApiPlacedOrder = {
  * plus a new address are required. Same idempotencyKey on a retry, so a network failure can't
  * create the order twice. Guests get an orderToken back that opens this order later.
  */
-export async function placeOrder(input: CheckoutInput, idempotencyKey: string, cartToken?: string | null): Promise<PlacedOrder> {
+export async function placeOrder(input: CheckoutInput, idempotencyKey: string, cartToken: string | null, market: string): Promise<PlacedOrder> {
   const token = await getSessionToken();
   if (!token && !cartToken) throw new ApiError(422, "Your basket is empty");
   const { data } = await apiClient.post<Envelope<ApiPlacedOrder>>(
     endpoints.checkout,
-    { market: "PK", ...input },
+    { market, ...input },
     token ? { token, idempotencyKey } : { headers: { "X-Cart-Token": cartToken! }, idempotencyKey },
   );
   return {

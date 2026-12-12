@@ -8,7 +8,7 @@ import { phoneFromForm } from "@/lib/phone";
 import { saveOrderToken } from "@/lib/order-tokens";
 import { getSessionToken } from "@/lib/session";
 import { formValues, toFieldErrors } from "@/lib/validation";
-import { confirmCodOrder, listCities, placeOrder } from "@/services";
+import { confirmCodOrder, getAddressRules, listCities, placeOrder } from "@/services";
 import type { ActionResult, City, PlacedOrder } from "@/types";
 import { addressSchema, checkoutSchema } from "./lib/schema";
 
@@ -45,7 +45,12 @@ export async function placeOrderAction(_prev: PlaceOrderState, formData: FormDat
   const cartToken = z.string().min(1).max(500).safeParse(formData.get("cartToken"));
 
   const idempotencyKey = z.uuid().safeParse(formData.get("idempotencyKey"));
-  const { paymentMethod, email, addressId } = parsed.data;
+  const { paymentMethod, email, addressId, market } = parsed.data;
+  const delivery = (await getAddressRules()).find((c) => c.country === market);
+  if (!delivery?.deliversHere) return { ok: false, error: "We don't deliver to this country yet. Choose another in the country picker.", values };
+  if (address?.success && address.data.countryCode !== market) {
+    return { ok: false, error: `The delivery address must be in ${delivery.name}.`, values };
+  }
   try {
     const { orderToken, ...order } = await placeOrder(
       address?.success
@@ -53,6 +58,7 @@ export async function placeOrderAction(_prev: PlaceOrderState, formData: FormDat
         : { paymentMethod, email: email || undefined, addressId },
       idempotencyKey.success ? idempotencyKey.data : crypto.randomUUID(),
       guest && cartToken.success ? cartToken.data : null,
+      market,
     );
     // The token stays in an httpOnly cookie; the browser never needs to see it.
     if (orderToken) await saveOrderToken(order.orderNumber, orderToken);

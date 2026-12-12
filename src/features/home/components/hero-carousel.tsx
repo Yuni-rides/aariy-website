@@ -163,6 +163,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
                   product={product}
                   sizes="(min-width: 1024px) 14rem, (min-width: 768px) 18vw, 45vw"
                   priority={index === 0}
+                  showWishlist={false}
                   className="h-full rounded-[1.25rem]"
                 />
               </m.li>

@@ -2,28 +2,39 @@
 
 import { useEffect, useState } from "react";
 import { Field, Input, PhoneInput, Select } from "@/components/ui";
-import type { City, Province } from "@/types";
+import type { AddressRules, City } from "@/types";
 import { loadCitiesAction } from "../actions";
 
 type AddressFieldsProps = {
-  provinces: Province[];
+  /** Address rules of every country we deliver to (GET /store/locale?country= → address). */
+  countries: AddressRules[];
+  /** The address's country. Checkout fixes it to "Deliver to"; the account form lets the buyer pick. */
+  country: string;
+  countryPicker?: boolean;
   errors?: Record<string, string>;
   /** Previously submitted or saved values. */
   values?: Record<string, string>;
 };
 
 /**
- * Delivery address with the API's dropdowns: the province's code is sent as regionCode,
- * and its id loads the active cities (only where we deliver); the city id is sent as cityId.
+ * Delivery address built from the country's rules: the state list and its label ("Province",
+ * "State"), and the phone's dial code and example. The state's code is sent as regionCode,
+ * its id loads the active cities (only where we deliver); the city id is sent as cityId.
  */
-export function AddressFields({ provinces, errors = {}, values = {} }: AddressFieldsProps) {
+export function AddressFields({ countries, country: initialCountry, countryPicker = false, errors = {}, values = {} }: AddressFieldsProps) {
+  const [picked, setPicked] = useState(values.countryCode || initialCountry);
+  const countryCode = countryPicker ? picked : initialCountry;
+  const rules = countries.find((c) => c.country === countryCode) ?? countries[0];
   const [regionCode, setRegionCode] = useState(values.regionCode ?? "");
   const [cityId, setCityId] = useState(values.cityId ?? "");
-  const [cities, setCities] = useState<City[] | null>(null);
-  const province = provinces.find((p) => p.code === regionCode);
+  const [loaded, setCities] = useState<City[] | null>(null);
+  const province = rules?.states.find((p) => p.code === regionCode);
+  const stateLabel = rules?.stateLabel ?? "Province";
+  const cities = province && !province.id ? [] : loaded;
 
   useEffect(() => {
-    if (!province) return;
+    // A state the API has no id for has no city list yet.
+    if (!province?.id) return;
     let live = true;
     loadCitiesAction(province.id).then((list) => {
       if (!live) return;
@@ -37,13 +48,51 @@ export function AddressFields({ provinces, errors = {}, values = {} }: AddressFi
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
+      {countryPicker ? (
+        <div className="sm:col-span-2">
+          <Field label="Country" name="countryCode" error={errors.countryCode}>
+            <Select
+              name="countryCode"
+              autoComplete="country"
+              value={countryCode}
+              onChange={(e) => {
+                setPicked(e.target.value);
+                setRegionCode("");
+                setCities(null);
+                setCityId("");
+              }}
+              required
+              error={errors.countryCode}
+            >
+              {countries
+                .filter((c) => c.deliversHere || c.country === countryCode)
+                .map((c) => (
+                  <option key={c.country} value={c.country}>
+                    {c.name}
+                  </option>
+                ))}
+            </Select>
+          </Field>
+        </div>
+      ) : (
+        <input type="hidden" name="countryCode" value={countryCode} />
+      )}
       <div className="sm:col-span-2">
         <Field label="Full name" name="fullName" error={errors.fullName}>
           <Input name="fullName" autoComplete="name" required defaultValue={values.fullName} error={errors.fullName} />
         </Field>
       </div>
-      <Field label="Mobile number" name="phone" error={errors.phone} hint="Pakistani mobile, for delivery updates">
-        <PhoneInput name="phone" required defaultValue={values.phone} defaultCountry={values.phoneCountry ?? "PK"} error={errors.phone} />
+      <Field label="Mobile number" name="phone" error={errors.phone} hint={rules ? `${rules.name} mobile (${rules.phone.dialCode}), for delivery updates` : undefined}>
+        {/* Keyed by country so the dial code follows it. */}
+        <PhoneInput
+          key={countryCode}
+          name="phone"
+          required
+          defaultValue={values.phone}
+          defaultCountry={values.countryCode === countryCode && values.phoneCountry ? values.phoneCountry : countryCode}
+          placeholder={rules?.phone.example}
+          error={errors.phone}
+        />
       </Field>
       <Field label="Postal code (optional)" name="postalCode">
         <Input name="postalCode" inputMode="numeric" autoComplete="postal-code" defaultValue={values.postalCode} />
@@ -65,7 +114,7 @@ export function AddressFields({ provinces, errors = {}, values = {} }: AddressFi
           <Input name="line2" autoComplete="address-line2" defaultValue={values.line2} />
         </Field>
       </div>
-      <Field label="Province" name="regionCode" error={errors.regionCode}>
+      <Field label={stateLabel} name="regionCode" error={errors.regionCode}>
         <Select
           name="regionCode"
           autoComplete="address-level1"
@@ -79,11 +128,9 @@ export function AddressFields({ provinces, errors = {}, values = {} }: AddressFi
           error={errors.regionCode}
         >
           {/* Not disabled: an empty choice is submitted (so the error reads "Choose a province"), and a form reset lands here, not on the first province. */}
-          <option value="">
-            Select province
-          </option>
-          {provinces.map((p) => (
-            <option key={p.id} value={p.code}>
+          <option value="">Select {stateLabel.toLowerCase()}</option>
+          {rules?.states.map((p) => (
+            <option key={p.code} value={p.code}>
               {p.name}
             </option>
           ))}
@@ -99,7 +146,7 @@ export function AddressFields({ provinces, errors = {}, values = {} }: AddressFi
           error={errors.cityId}
         >
           <option value="">
-            {!province ? "Choose a province first" : cities === null ? "Loading cities…" : cities.length ? "Select city" : "No delivery cities yet"}
+            {!province ? `Choose a ${stateLabel.toLowerCase()} first` : cities === null ? "Loading cities…" : cities.length ? "Select city" : "No delivery cities yet"}
           </option>
           {cities?.map((c) => (
             <option key={c.id} value={c.id}>

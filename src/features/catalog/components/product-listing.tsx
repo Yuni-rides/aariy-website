@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ProductGrid, ProductGridSkeleton } from "@/components/product";
 import { ButtonLink, EmptyState, Skeleton } from "@/components/ui";
 import { getProductFacets, listProducts } from "@/services";
@@ -14,6 +15,8 @@ type ProductListingProps = {
   scope: Pick<ProductFilters, "collection" | "brand" | "category" | "sale" | "onSale">;
   /** The collection comes from tabs above the listing, so it isn't shown as a removable filter. */
   lockCollection?: boolean;
+  /** Shown instead of the default "No products found" when nothing matches. */
+  empty?: ReactNode;
 };
 
 /**
@@ -21,7 +24,7 @@ type ProductListingProps = {
  * Reads searchParams, so the page renders it inside <Suspense>;
  * the header and layout above stay in the static shell.
  */
-export async function ProductListing({ basePath, searchParams, scope, lockCollection }: ProductListingProps) {
+export async function ProductListing({ basePath, searchParams, scope, lockCollection, empty }: ProductListingProps) {
   const params = await searchParams;
   const filters = { ...parseFilters(params), ...scope };
   const [result, facets] = await Promise.all([listProducts(filters), getProductFacets(filters)]);
@@ -34,11 +37,11 @@ export async function ProductListing({ basePath, searchParams, scope, lockCollec
       <div>
         <ActiveFilters basePath={basePath} params={params} lockCollection={lockCollection} />
         {result.items.length === 0 ? (
-          <EmptyState
+          (empty ?? <EmptyState
             title="No products found"
             description="Try removing a filter or searching for something else."
             action={<ButtonLink href={basePath} variant="secondary">Clear filters</ButtonLink>}
-          />
+          />)
         ) : (
           <ProductGrid products={result.items} priorityCount={4} />
         )}

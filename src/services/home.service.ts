@@ -211,9 +211,9 @@ async function liveHome(): Promise<HomePage> {
     categoryTree,
     heroSlides: home.heroSlides,
     trendingStores: home.trendingStores.slice(0, homeContent.trendingStoresLimit),
-    // Empty categories would open an empty page.
+    // Hide categories the API says are empty; it no longer always sends the count.
     categories: home.categories
-      .filter((c) => c.productCount > 0)
+      .filter((c) => c.productCount !== 0)
       .map(({ category, path }) => ({ category, href: routes.category(path.split("/")) })),
     newArrivals: Object.fromEntries(AUDIENCES.map((a, i) => [a, tabs[i].items])) as Record<Audience, ProductSummary[]>,
     trending,

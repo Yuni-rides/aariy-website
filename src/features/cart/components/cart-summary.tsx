@@ -6,7 +6,7 @@ import { useLocale } from "@/features/locale/store";
 import type { Cart } from "@/types";
 
 /** Totals exactly as the API priced them; nothing is added up here. */
-export function CartSummary({ cart, action }: { cart: Cart; action?: ReactNode }) {
+export function CartSummary({ cart, action, chargeNote = true }: { cart: Cart; action?: ReactNode; chargeNote?: boolean }) {
   const { totals } = cart;
   const { currency } = useLocale();
   const rows = [
@@ -42,9 +42,12 @@ export function CartSummary({ cart, action }: { cart: Cart; action?: ReactNode }
         </ul>
       )}
       {action}
-      <p className="text-center text-xs text-muted">
-        {currency.code !== "PKR" && "Prices in other currencies are approximate. "}You will be charged in PKR.
-      </p>
+      {/* Checkout leaves this out. */}
+      {chargeNote && (
+        <p className="text-center text-xs text-muted">
+          {currency.code !== "PKR" && "Prices in other currencies are approximate. "}You will be charged in PKR.
+        </p>
+      )}
     </div>
   );
 }

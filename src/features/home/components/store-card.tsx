@@ -2,7 +2,6 @@ import Image from "@/components/ui/image";
 import Link from "next/link";
 import { ProductTile } from "@/components/product";
 import { routes } from "@/config/routes";
-import { SaveStoreButton } from "@/features/wishlist/components/save-store-button";
 import type { BrandShowcase } from "@/types";
 
 function formatCount(n: number) {
@@ -30,7 +29,6 @@ export function StoreCard({ showcase }: { showcase: BrandShowcase }) {
       <Link href={routes.brand(brand.slug)} className="absolute inset-0">
         <span className="sr-only">Visit {brand.name}</span>
       </Link>
-      <SaveStoreButton brand={brand} className="absolute right-2.5 top-2.5" />
 
       <div className="pointer-events-none flex flex-1 flex-col items-center justify-center pt-6 text-center">
         <h3 className="text-[1.75rem] font-semibold leading-tight drop-shadow-sm">

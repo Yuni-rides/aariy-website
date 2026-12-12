@@ -1,6 +1,8 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { usesLiveProducts } from "@/config/env";
-import { fetchLocale, fetchMarkets, type LocaleCountry, type LocaleCurrency } from "./storefront-api";
+import type { AddressRules } from "@/types";
+import { listProvinces } from "./buyer.service";
+import { fetchAddressRules, fetchLocale, fetchMarkets, type LocaleCountry, type LocaleCurrency } from "./storefront-api";
 
 /** A "Deliver to" option: a market that is taking orders, with its default currency. */
 export type DeliveryCountry = { code: string; name: string; flag: string; currency: string };
@@ -49,4 +51,45 @@ export async function getLocaleOptions(): Promise<LocaleOptions> {
   } catch {
     return { countries: [PK], currencies: [PKR] };
   }
+}
+
+const PK_RULES: AddressRules = {
+  country: "PK",
+  name: "Pakistan",
+  deliversHere: true,
+  stateLabel: "Province",
+  states: [],
+  phone: { dialCode: "+92", example: "0301 2345678" },
+};
+
+/**
+ * Address rules for every "Deliver to" country, for the checkout and address forms:
+ * GET /store/locale?country= gives the states, their label and the phone format;
+ * GET /provinces?countryCode= adds each state's id, which the city list needs.
+ */
+export async function getAddressRules(): Promise<AddressRules[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("locale");
+  const { countries } = await getLocaleOptions();
+  const rules = await Promise.all(
+    countries.map(async ({ code, name }): Promise<AddressRules | null> => {
+      try {
+        const [address, provinces] = await Promise.all([fetchAddressRules(code), listProvinces(code).catch(() => [])]);
+        if (!address) return null;
+        return {
+          country: address.country,
+          name,
+          deliversHere: address.deliversHere,
+          stateLabel: address.stateLabel || "Region",
+          states: address.states.map((s) => ({ code: s.code, name: s.name, id: provinces.find((p) => p.code === s.code)?.id ?? "" })),
+          phone: { dialCode: address.phone.dialCode, example: address.phone.example },
+        };
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const list = rules.filter((r): r is AddressRules => r !== null);
+  return list.length ? list : [{ ...PK_RULES, states: await listProvinces("PK").catch(() => []) }];
 }

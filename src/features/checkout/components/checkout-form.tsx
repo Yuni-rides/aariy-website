@@ -6,8 +6,8 @@ import { Button, ButtonLink, EmptyState, Field, Input, Skeleton } from "@/compon
 import { routes } from "@/config/routes";
 import { CartSummary } from "@/features/cart/components/cart-summary";
 import { ensureCartLoaded, refreshCart, useCartStore } from "@/features/cart/store/cart-store";
-import { DEFAULT_COUNTRY, useLocale, useLocaleStore } from "@/features/locale/store";
-import type { Province, SavedAddress } from "@/types";
+import { useLocale, useLocaleStore } from "@/features/locale/store";
+import type { AddressRules, SavedAddress } from "@/types";
 import { placeOrderAction, type PlaceOrderState } from "../actions";
 import { AddressFields } from "./address-fields";
 import { CheckoutSection } from "./checkout-section";
@@ -16,7 +16,8 @@ import { PaymentMethods } from "./payment-methods";
 
 type CheckoutFormProps = {
   addresses: SavedAddress[];
-  provinces: Province[];
+  /** Address rules per "Deliver to" country (GET /store/locale?country=). */
+  countries: AddressRules[];
   email: string;
   /** No session: offer sign-in or guest checkout (email + new address, basket token). */
   guest?: boolean;
@@ -26,7 +27,7 @@ type CheckoutFormProps = {
  * Single-page checkout (SOW §3.6). The basket and its totals come from the API. On success:
  * card → the gateway's page (it returns to /checkout/result); cash on delivery → the confirm screen.
  */
-export function CheckoutForm({ addresses, provinces, email, guest = false }: CheckoutFormProps) {
+export function CheckoutForm({ addresses: allAddresses, countries, email, guest = false }: CheckoutFormProps) {
   const router = useRouter();
   const cart = useCartStore((s) => s.cart);
   const cartToken = useCartStore((s) => s.cartToken);
@@ -34,8 +35,15 @@ export function CheckoutForm({ addresses, provinces, email, guest = false }: Che
   const status = useCartStore((s) => s.status);
   const { country, currency } = useLocale();
   const setLocale = useLocaleStore((s) => s.setLocale);
+  // The order goes to the header's "Deliver to" country: that is the checkout market, and the
+  // address and phone must be from there (the API answers 400 otherwise).
+  const delivery = countries.find((c) => c.country === country);
+  const delivering = countries.filter((c) => c.deliversHere);
+  const addresses = allAddresses.filter((a) => a.countryCode === country);
   const defaultAddress = addresses.find((a) => a.isDefault) ?? addresses[0];
-  const [addressId, setAddressId] = useState(defaultAddress?.id ?? "new");
+  const [chosenId, setAddressId] = useState<string | null>(null);
+  // A saved address of another country can't be used; fall back to the default here.
+  const addressId = chosenId && (chosenId === "new" || addresses.some((a) => a.id === chosenId)) ? chosenId : (defaultAddress?.id ?? "new");
   // One key per order attempt: a retry after a network failure reuses it, so the order isn't created twice.
   const idempotencyKey = useRef<string | null>(null);
   const [state, formAction, pending] = useActionState<PlaceOrderState, FormData>(placeOrderAction, null);
@@ -72,6 +80,24 @@ export function CheckoutForm({ addresses, provinces, email, guest = false }: Che
     );
   }
 
+  if (!delivery?.deliversHere) {
+    return (
+      <EmptyState
+        title={`We don't deliver to ${delivery?.name ?? "this country"} yet`}
+        description={`Choose a country we deliver to. Prices stay in ${currency.code}.`}
+        action={
+          <div className="flex flex-wrap justify-center gap-3">
+            {delivering.map((c) => (
+              <Button key={c.country} variant="secondary" onClick={() => setLocale(c.country, currency)}>
+                Deliver to {c.name}
+              </Button>
+            ))}
+          </div>
+        }
+      />
+    );
+  }
+
   if (guest && !asGuest && !state?.ok) {
     return (
       <div className="grid gap-8 lg:grid-cols-[1fr_26rem]">
@@ -96,7 +122,7 @@ export function CheckoutForm({ addresses, provinces, email, guest = false }: Che
           </section>
         </div>
         <div className="lg:sticky lg:top-8 lg:self-start">
-          <CartSummary cart={cart} />
+          <CartSummary cart={cart} chargeNote={false} />
         </div>
       </div>
     );
@@ -116,21 +142,13 @@ export function CheckoutForm({ addresses, provinces, email, guest = false }: Che
       noValidate
     >
       <input type="hidden" name="idempotencyKey" defaultValue="" />
+      <input type="hidden" name="market" value={delivery.country} />
       {guest && cartToken && <input type="hidden" name="cartToken" value={cartToken} />}
 
       <div className="flex flex-col gap-6">
-        {country !== DEFAULT_COUNTRY && (
-          // The API places every order in market PK: delivery is in Pakistan only for now.
-          <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/30 bg-warning/5 p-4 text-sm">
-            <p>
-              We deliver within <strong className="font-medium">Pakistan</strong> only for now. You can still order to a
-              Pakistani address; prices stay in {currency.code} and you are charged in PKR.
-            </p>
-            <Button variant="secondary" size="sm" onClick={() => setLocale(DEFAULT_COUNTRY, currency)}>
-              Deliver to Pakistan
-            </Button>
-          </div>
-        )}
+        <p className="text-sm text-muted">
+          Delivering to <strong className="font-medium text-ink">{delivery.name}</strong>. To change it, use the country picker at the top.
+        </p>
         {state && !state.ok && (
           <p role="alert" className="rounded-md border border-danger/30 bg-danger/5 p-4 text-sm text-danger">
             {state.error}
@@ -180,7 +198,7 @@ export function CheckoutForm({ addresses, provinces, email, guest = false }: Che
               </fieldset>
             )}
             {addresses.length === 0 && <input type="hidden" name="addressId" value="new" />}
-            {addressId === "new" && <AddressFields provinces={provinces} errors={fieldErrors} values={values} />}
+            {addressId === "new" && <AddressFields key={delivery.country} countries={countries} country={delivery.country} errors={fieldErrors} values={values} />}
             <Field
               label={guest ? "Email" : "Email for the receipt (optional)"}
               name="email"
@@ -209,6 +227,7 @@ export function CheckoutForm({ addresses, provinces, email, guest = false }: Che
         </CheckoutSection>
         <CartSummary
           cart={cart}
+          chargeNote={false}
           action={
             <Button type="submit" size="lg" fullWidth disabled={pending || !cart.canCheckout}>
               {pending ? "Placing order…" : "Place order"}

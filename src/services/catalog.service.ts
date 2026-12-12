@@ -9,12 +9,14 @@ import {
   fetchCollection,
   fetchCollections,
   fetchProduct,
+  fetchProductCards,
   fetchSale,
   fetchSales,
+  fetchSearchSuggestions,
   fetchStoreFacets,
   fetchStoreProducts,
 } from "./storefront-api";
-import type { Category, Collection, Paginated, Product, ProductFacets, ProductFilters, ProductSummary, Sale } from "@/types";
+import type { Category, Collection, Paginated, Product, ProductFacets, ProductFilters, ProductSummary, Sale, SearchSuggestions } from "@/types";
 
 /**
  * Catalogue reads. Every function is cached with 'use cache' and tagged,
@@ -28,8 +30,9 @@ import type { Category, Collection, Paginated, Product, ProductFacets, ProductFi
 
 /** Whether this listing reads the live storefront API. */
 function isLiveListing(filters: ProductFilters): boolean {
-  // Sales exist only on the API.
+  // Sales and search run on the API.
   if (filters.sale || filters.onSale) return true;
+  if (filters.q) return usesLiveProducts;
   if (filters.brand) return !useMockBrands;
   if (filters.collection) return !useMockCollections;
   // Category ids are API paths once the tree is live.
@@ -164,4 +167,20 @@ export async function getCategoryTree(): Promise<Category[]> {
   if (!useMockCategories) return fetchCategoryTree();
   if (useMocks) return mockCategories;
   return apiClient.get(endpoints.categories);
+}
+
+/** The search box dropdown: matching products, brands and categories (GET /store/home?search=). */
+export async function getSearchSuggestions(query: string): Promise<SearchSuggestions> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(cacheTags.products);
+  return fetchSearchSuggestions(query);
+}
+
+/** Trending products, shown when a search finds nothing (GET /store/products?sort=trending). */
+export async function listSearchFallbackProducts(limit = 12): Promise<ProductSummary[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(cacheTags.products);
+  return (await fetchProductCards({ sort: "trending", limit })).items;
 }

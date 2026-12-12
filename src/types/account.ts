@@ -1,6 +1,20 @@
 export type Province = { id: string; code: string; name: string };
 export type City = { id: string; name: string; regionId: string };
 
+/**
+ * How to take an address in one delivery country (GET /store/locale?country= → address).
+ * states carry the province id too (from GET /provinces) when the API has one, for the city list.
+ */
+export type AddressRules = {
+  country: string;
+  name: string;
+  deliversHere: boolean;
+  /** "Province" (PK), "State" (US), "Region"… */
+  stateLabel: string;
+  states: Province[];
+  phone: { dialCode: string; example: string };
+};
+
 /** A saved delivery address (GET /store/me/addresses). */
 export type SavedAddress = {
   id: string;
