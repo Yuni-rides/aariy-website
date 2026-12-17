@@ -1,6 +1,5 @@
 "use client";
 
-import { AnimatePresence, m } from "framer-motion";
 import Image from "@/components/ui/image";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -8,7 +7,6 @@ import type { ImageAsset } from "@/types";
 
 export function ProductGallery({ images }: { images: ImageAsset[] }) {
   const [active, setActive] = useState(0);
-  const current = images[active];
 
   return (
     <div className="flex min-w-0 flex-col-reverse gap-3 md:flex-row">
@@ -30,26 +28,24 @@ export function ProductGallery({ images }: { images: ImageAsset[] }) {
           </li>
         ))}
       </ul>
+      {/* Every photo is stacked and loaded up front; switching only crossfades, so nothing flashes. */}
       <div className="relative aspect-[3/4] min-w-0 flex-1 overflow-hidden rounded-card bg-subtle">
-        <AnimatePresence mode="popLayout" initial={false}>
-          <m.div
-            key={current.url + active}
-            className="absolute inset-0"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.35 }}
-          >
-            <Image
-              src={current.url}
-              alt={current.alt}
-              fill
-              priority={active === 0}
-              sizes="(min-width: 1024px) 45vw, 100vw"
-              className="object-cover object-top"
-            />
-          </m.div>
-        </AnimatePresence>
+        {images.map((img, i) => (
+          <Image
+            key={img.url + i}
+            src={img.url}
+            alt={i === active ? img.alt : ""}
+            aria-hidden={i !== active}
+            fill
+            priority={i === 0}
+            loading={i === 0 ? undefined : "eager"}
+            sizes="(min-width: 1024px) 45vw, 100vw"
+            className={cn(
+              "object-cover object-top transition-[opacity,transform] duration-500 ease-out-soft motion-reduce:transition-none",
+              i === active ? "scale-100 opacity-100" : "scale-[1.03] opacity-0",
+            )}
+          />
+        ))}
       </div>
     </div>
   );

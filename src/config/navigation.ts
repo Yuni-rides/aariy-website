@@ -17,7 +17,7 @@ export type IconNavKey =
 
 export const iconNav: { key: IconNavKey; label: string; href: string }[] = [
   { key: "home", label: "Home", href: routes.home() },
-  { key: "categories", label: "Categories", href: routes.collection("all") },
+  { key: "categories", label: "Collections", href: routes.collection("all") },
   { key: "stores", label: "Stores", href: routes.brands() },
   { key: "cart", label: "Basket", href: routes.cart() },
   { key: "orders", label: "Orders", href: routes.orders() },

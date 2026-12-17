@@ -77,3 +77,15 @@ export function ensureWishlistLoaded(): Promise<void> {
   });
   return loading;
 }
+
+/**
+ * Sign-in and sign-out don't reload the page, so the header tells us when the session changed:
+ * then the list is loaded again (the buyer's saved products, or an empty guest list).
+ */
+export function syncWishlistSession(signedIn: boolean) {
+  const known = useWishlistStore.getState().signedIn;
+  if (known === null || known === signedIn) return;
+  if (!signedIn) useWishlistStore.setState({ signedIn: false, serverIds: [] });
+  loading = null;
+  ensureWishlistLoaded();
+}
