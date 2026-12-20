@@ -206,6 +206,11 @@ type ApiPlacedOrder = {
   orderToken?: string | null;
 };
 
+/** The order address as POST /store/checkout takes it: no countryCode (the country goes as `market`). */
+function checkoutAddress(a: NewAddress) {
+  return { fullName: a.fullName, phone: a.phone, line1: a.line1, line2: a.line2, regionCode: a.regionCode, cityId: a.cityId, postalCode: a.postalCode };
+}
+
 /**
  * Signed in: Bearer token (saved addressId or a new address). Guest: X-Cart-Token, and email
  * plus a new address are required. Same idempotencyKey on a retry, so a network failure can't
@@ -214,9 +219,10 @@ type ApiPlacedOrder = {
 export async function placeOrder(input: CheckoutInput, idempotencyKey: string, cartToken: string | null, market: string): Promise<PlacedOrder> {
   const token = await getSessionToken();
   if (!token && !cartToken) throw new ApiError(422, "Your basket is empty");
+  const body = input.address ? { ...input, address: checkoutAddress(input.address) } : input;
   const { data } = await apiClient.post<Envelope<ApiPlacedOrder>>(
     endpoints.checkout,
-    { market, ...input },
+    { market, ...body },
     token ? { token, idempotencyKey } : { headers: { "X-Cart-Token": cartToken! }, idempotencyKey },
   );
   return {

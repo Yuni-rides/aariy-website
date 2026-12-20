@@ -16,7 +16,6 @@ function formatCount(n: number) {
   return n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 }
 
-/** Home hero: one slide per banner (a brand, category, collection, product or sale) with four products. */
 export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -78,74 +77,53 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
             className="absolute inset-0 -z-10 bg-gradient-to-b from-[#272F39]/0 to-[#272F39]"
           />
 
-          <div className="flex min-h-56 flex-col justify-between gap-8 md:min-h-0 md:py-[3%]">
-            <div>
-              <div className="flex items-center gap-3">
-                {slide.logo && (
-                  <Image
-                    src={slide.logo.url}
-                    alt=""
-                    width={40}
-                    height={40}
-                    className="size-10 shrink-0 rounded-full bg-white object-cover"
-                  />
-                )}
-                <h2 className="text-2xl font-semibold leading-tight md:text-[1.75rem]">
-                  {slide.title}
-                </h2>
-              </div>
-              {slide.subtitle && (
-                <p className="mt-1.5 text-sm text-white/90">{slide.subtitle}</p>
-              )}
-              {slide.rating && (
-                <p className="mt-2 flex items-center gap-1.5 text-sm">
-                  <StarIcon width={16} height={16} />
-                  {slide.rating.average}
-                  <span className="text-white/90">
-                    ({formatCount(slide.rating.count)})
-                  </span>
-                  <span className="sr-only">reviews</span>
-                </p>
-              )}
-              <Link
-                href={slide.href}
-                className="mt-7 inline-flex h-10 items-center rounded-lg border border-white/60 bg-white/15 px-5 text-sm backdrop-blur-sm transition-colors hover:bg-white/30"
-              >
-                {slide.ctaLabel}
-              </Link>
-            </div>
+          {/* Darkens the text side, so the copy stays readable over any banner photo. */}
+          <div
+            aria-hidden
+            className="absolute inset-0 -z-10 bg-gradient-to-r from-[#272F39]/75 via-[#272F39]/35 to-[#272F39]/0"
+          />
 
-            <div>
-              <m.div
-                initial={{ y: 16, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 0.2, duration: 0.7, ease: EASE }}
-              >
-                {slide.wordmark ? (
-                  <Image
-                    src={slide.wordmark.url}
-                    alt={slide.title}
-                    width={slide.wordmark.width}
-                    height={slide.wordmark.height}
-                    sizes="320px"
-                    className="h-20 w-auto max-w-full object-contain object-left drop-shadow-md md:h-28"
-                  />
-                ) : (
-                  <p
-                    aria-hidden
-                    className="text-4xl font-light uppercase leading-none tracking-[0.12em] lg:text-5xl"
-                  >
-                    {/* The zero-width space lets a long name wrap after its dot. */}
-                    {slide.title.replace(/\s+/g, ".​")}.
-                  </p>
-                )}
-              </m.div>
-              {/* Spacer keeps room for the dots, which sit outside the slides */}
-              {slides.length > 1 && <div className="h-6" />}
-            </div>
-          </div>
+          <m.div
+            initial={{ y: 16, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ delay: 0.2, duration: 0.7, ease: EASE }}
+            className="flex min-h-56 flex-col items-start justify-center md:min-h-0"
+          >
+            {slide.logo && (
+              <Image
+                src={slide.logo.url}
+                alt=""
+                width={80}
+                height={80}
+                className="mb-4 size-16 shrink-0 rounded-full bg-white object-cover md:mb-3 md:size-14 xl:mb-4 xl:size-20"
+              />
+            )}
+            <h2 className="text-3xl font-semibold  leading-tight xl:text-4xl">
+              {slide.title}
+            </h2>
+            {slide.subtitle && (
+              <p className="mt-3 max-w-md  text-sm text-white/90 md:mt-2 xl:mt-3">
+                {slide.subtitle}
+              </p>
+            )}
+            {slide.rating && (
+              <p className="mt-3 flex items-center gap-1.5 text-sm">
+                <StarIcon width={16} height={16} />
+                {slide.rating.average}
+                <span className="text-white/90">
+                  ({formatCount(slide.rating.count)})
+                </span>
+                <span className="sr-only">reviews</span>
+              </p>
+            )}
+            <Link
+              href={slide.href}
+              className="mt-6 inline-flex h-11 md:mt-4 xl:mt-6 items-center rounded-lg border border-white/60 bg-white/15 px-6 text-sm backdrop-blur-sm transition-colors hover:bg-white/30"
+            >
+              {slide.ctaLabel}
+            </Link>
+          </m.div>
 
-          {/* 2×2 product tiles */}
           <ul className="grid grid-cols-2 content-center gap-3 md:gap-[5%]">
             {products.slice(0, 4).map((product, i) => (
               <m.li
@@ -172,10 +150,9 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
         </m.div>
       </AnimatePresence>
 
-      {/* Dots (Figma: three circles, active one white) */}
       {slides.length > 1 && (
         <div
-          className="absolute right-5 top-6 z-10 flex gap-1.5 md:right-auto md:top-auto md:bottom-[7%] md:left-[4.5%]"
+          className="absolute right-5 top-6 z-10 flex gap-1.5 md:right-auto md:top-auto md:bottom-[5%] md:left-1/2 md:-translate-x-1/2"
           role="group"
           aria-label="Choose slide"
         >

@@ -394,10 +394,13 @@ export async function fetchCollections(): Promise<Collection[]> {
   return [ALL_COLLECTION, ...data.data.filter((c) => (c.productCount ?? 1) > 0).map(toCollection)];
 }
 
-/** Throws ApiError 404 ("This collection is not available") when it's off, wrong or not in this market. */
+/**
+ * Throws ApiError 404 ("This collection is not available") when it's off or wrong.
+ * No market here: this endpoint answers 404 to market=ALL. The products still load with market=ALL.
+ */
 export async function fetchCollection(slug: string): Promise<Collection> {
   if (slug === ALL_COLLECTION.slug) return ALL_COLLECTION;
-  const { data } = await apiClient.get<Envelope<ApiCollection>>(endpoints.storeCollection(slug), { query: market() });
+  const { data } = await apiClient.get<Envelope<ApiCollection>>(endpoints.storeCollection(slug));
   return toCollection(data);
 }
 

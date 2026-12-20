@@ -40,7 +40,7 @@ export function TrendingStores({ children }: { children: ReactNode }) {
         <ButtonLink
           href={routes.brands()}
           size="sm"
-          className="ml-auto bg-sand text-sand-ink hover:bg-sand/80"
+          className="ml-auto"
         >
           More stores
         </ButtonLink>
