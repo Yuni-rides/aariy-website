@@ -16,7 +16,8 @@ import {
   fetchStoreFacets,
   fetchStoreProducts,
 } from "./storefront-api";
-import type { Category, Collection, Paginated, Product, ProductFacets, ProductFilters, ProductSummary, Sale, SearchSuggestions } from "@/types";
+import { flattenCategories } from "@/lib/categories";
+import type { Category, Collection, FacetOption, Paginated, Product, ProductFacets, ProductFilters, ProductSummary, Sale, SearchSuggestions } from "@/types";
 
 /**
  * Catalogue reads. Every function is cached with 'use cache' and tagged,
@@ -57,11 +58,35 @@ export async function listProducts(filters: ProductFilters = {}): Promise<Pagina
   });
 }
 
+/**
+ * Choices for the Category filter, by path. A category page offers its own sub categories (the API
+ * includes everything under them). Elsewhere: the categories these products are filed under, or, when
+ * there are too many products to know them all, the main categories and their children.
+ */
+function categoryOptions(tree: Category[], used: FacetOption[], complete: boolean, parent?: string): FacetOption[] {
+  if (!parent && complete) return used;
+  const entries = flattenCategories(tree);
+  const options = parent
+    ? (entries.find((e) => e.category.id === parent)?.category.children ?? []).map((c) => ({ value: c.id, label: c.name }))
+    : entries
+        .filter((e) => e.path.length <= 2)
+        .map((e) => ({ value: e.category.id, label: e.path.map((c) => c.name).join(" › ") }));
+  return options
+    .map((o) => ({
+      ...o,
+      count: used.filter((u) => u.value === o.value || u.value.startsWith(`${o.value}/`)).reduce((n, u) => n + u.count, 0),
+    }))
+    .filter((o) => !complete || o.count > 0);
+}
+
 export async function getProductFacets(filters: ProductFilters = {}): Promise<ProductFacets> {
   "use cache";
   cacheLife("minutes");
   cacheTag(cacheTags.products);
-  if (isLiveListing(filters)) return fetchStoreFacets(filters);
+  if (isLiveListing(filters)) {
+    const { complete, ...facets } = await fetchStoreFacets(filters);
+    return { ...facets, categories: categoryOptions(await getCategoryTree(), facets.categories ?? [], complete, filters.category) };
+  }
   if (useMocks) return mock.getFacets(filters);
   return apiClient.get(endpoints.facets, { query: { collection: filters.collection, brand: filters.brand, q: filters.q } });
 }

@@ -29,7 +29,11 @@ export default async function HomePage() {
       {home.trendingStores.length > 0 && (
         <TrendingStores>
           {home.trendingStores.map((showcase) => (
-            <li key={showcase.brand.id} className="snap-start">
+            <li
+              key={showcase.brand.id}
+              // 3, 4 or 5 whole cards fill the row from tablet up.
+              className="w-56 shrink-0 snap-start md:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-3rem)/4)] xl:w-[calc((100%-4rem)/5)]"
+            >
               <StoreCard showcase={showcase} />
             </li>
           ))}

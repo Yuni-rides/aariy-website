@@ -2,8 +2,8 @@
 
 import Image from "@/components/ui/image";
 import Link from "next/link";
-import { useRef } from "react";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/icons";
+import { useRowScroll } from "@/hooks/use-row-scroll";
 import type { HomeCategory } from "@/types";
 
 export function CategoryCircles({
@@ -11,12 +11,7 @@ export function CategoryCircles({
 }: {
   categories: HomeCategory[];
 }) {
-  const listRef = useRef<HTMLUListElement>(null);
-  const scroll = (dir: 1 | -1) => {
-    const el = listRef.current;
-    if (el)
-      el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
-  };
+  const { listRef, atStart, atEnd, scroll } = useRowScroll(categories.length);
 
   if (categories.length === 0) return null;
 
@@ -30,16 +25,18 @@ export function CategoryCircles({
           <button
             type="button"
             onClick={() => scroll(-1)}
+            disabled={atStart}
             aria-label="Scroll categories left"
-            className="flex size-9 items-center justify-center rounded-full bg-surface shadow-pill hover:bg-subtle"
+            className="flex size-9 items-center justify-center rounded-full bg-surface shadow-pill transition-opacity enabled:hover:bg-subtle disabled:cursor-default disabled:opacity-40"
           >
             <ArrowLeftIcon width={18} height={18} />
           </button>
           <button
             type="button"
             onClick={() => scroll(1)}
+            disabled={atEnd}
             aria-label="Scroll categories right"
-            className="flex size-9 items-center justify-center rounded-full bg-surface shadow-pill hover:bg-subtle"
+            className="flex size-9 items-center justify-center rounded-full bg-surface shadow-pill transition-opacity enabled:hover:bg-subtle disabled:cursor-default disabled:opacity-40"
           >
             <ArrowRightIcon width={18} height={18} />
           </button>

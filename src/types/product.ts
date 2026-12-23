@@ -83,8 +83,8 @@ export type Product = Omit<ProductSummary, "image" | "hoverImage" | "sizes"> & {
   createdAt: string;
 };
 
-/** relevance: the API's own order for a search (no sort sent); best matches and matching brands first. */
-export type SortOption = "relevance" | "newest" | "price-asc" | "price-desc";
+/** relevance: for a search; best matches and matching brands first. */
+export type SortOption = "relevance" | "newest" | "trending" | "top-rated" | "price-asc" | "price-desc";
 
 /** The search box dropdown (GET /store/home?search= → search). */
 export type SearchSuggestions = {
@@ -107,6 +107,9 @@ export type ProductFilters = {
   brand?: string;
   q?: string;
   sizes?: string[];
+  colors?: string[];
+  /** Average rating of at least this many stars. */
+  minRating?: number;
   minPrice?: number;
   maxPrice?: number;
   sort?: SortOption;
@@ -119,4 +122,13 @@ export type FacetOption = { value: string; label: string; count: number };
 export type ProductFacets = {
   sizes: FacetOption[];
   price: { min: number; max: number };
+  colors?: FacetOption[];
+  /** value: the category path ("beauty/makeup/lipstick"). */
+  categories?: FacetOption[];
+  /** Highest average rating among the products; 0 when none is rated. */
+  topRating?: number;
+  /** Running sales these products are in. value: the sale's slug. */
+  sales?: FacetOption[];
+  /** The brand's collections, on its page. value: the collection's slug. */
+  collections?: FacetOption[];
 };

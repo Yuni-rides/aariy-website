@@ -4,11 +4,13 @@ import { SearchIcon, UserIcon } from "@/components/icons";
 import { routes } from "@/config/routes";
 import { siteConfig } from "@/config/site";
 import { WishlistLink } from "@/features/wishlist/components/wishlist-link";
-import { getCurrentCustomer, getLocaleOptions } from "@/services";
+import { categoryHref } from "@/lib/categories";
+import { getCategoryTree, getCurrentCustomer, getLocaleOptions } from "@/services";
 import { AccountLink } from "./account-link";
 import { IconNav } from "./icon-nav";
 import { Logo } from "./logo";
 import { MarketPicker } from "./market-picker";
+import { MobileMenu } from "./mobile-menu";
 
 const pillButton =
   "relative inline-flex size-9 items-center justify-center rounded-full text-muted hover:bg-subtle hover:text-ink";
@@ -25,6 +27,12 @@ async function SessionAccountLink() {
 
 async function LocalePicker() {
   return <MarketPicker {...await getLocaleOptions()} />;
+}
+
+async function CategoryMenu() {
+  // The menu still opens, without categories, when the API is down.
+  const tree = await getCategoryTree().catch(() => []);
+  return <MobileMenu categories={tree.map((c) => ({ label: c.name, href: categoryHref([c]) }))} />;
 }
 
 export function SiteHeader() {
@@ -70,11 +78,13 @@ export function SiteHeader() {
           </div>
           <Link
             href={routes.sellerRegister()}
-            className="inline-flex h-11 shrink-0 items-center rounded-full bg-accent px-4 text-sm font-semibold text-accent-ink shadow-pill transition-colors hover:bg-accent-hover"
+            className="hidden h-11 shrink-0 items-center rounded-full bg-accent px-4 text-sm font-semibold text-accent-ink shadow-pill transition-colors hover:bg-accent-hover xl:inline-flex"
           >
-            <span className="sm:hidden">Sell</span>
-            <span className="hidden sm:inline">Become a seller</span>
+            Become a seller
           </Link>
+          <Suspense fallback={<MobileMenu categories={[]} />}>
+            <CategoryMenu />
+          </Suspense>
         </div>
       </div>
     </header>

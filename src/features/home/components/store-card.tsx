@@ -1,5 +1,6 @@
 import Image from "@/components/ui/image";
 import Link from "next/link";
+import { StarIcon } from "@/components/icons";
 import { ProductTile } from "@/components/product";
 import { routes } from "@/config/routes";
 import type { BrandShowcase } from "@/types";
@@ -11,13 +12,13 @@ function formatCount(n: number) {
 export function StoreCard({ showcase }: { showcase: BrandShowcase }) {
   const { brand, products } = showcase;
   return (
-    <article className="group relative isolate flex aspect-[5/7] w-56 flex-col overflow-hidden rounded-panel bg-[#272F39] p-3 text-white md:w-60">
+    <article className="group relative isolate flex aspect-[5/7] w-full flex-col overflow-hidden rounded-panel bg-[#272F39] p-3 text-white">
       {brand.cover && (
         <Image
           src={brand.cover.url}
           alt={brand.cover.alt}
           fill
-          sizes="240px"
+          sizes="(min-width: 768px) 16rem, 14rem"
           className="-z-10 object-cover transition-transform duration-700 ease-out-soft group-hover:scale-105"
         />
       )}
@@ -36,7 +37,9 @@ export function StoreCard({ showcase }: { showcase: BrandShowcase }) {
         </h3>
         {brand.rating && (
           <p className="mt-1.5 flex items-center gap-1 text-xs">
+            <StarIcon width={14} height={14} aria-hidden />
             {brand.rating.average}
+            <span className="sr-only"> out of 5</span>
             <span className="text-white/90">
               ({formatCount(brand.rating.count)})
             </span>

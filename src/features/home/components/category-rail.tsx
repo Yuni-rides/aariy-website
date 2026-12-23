@@ -24,14 +24,19 @@ const VIEW_ALL: Category = {
   tint: "#eeeeef",
 };
 
+/** The category's photo from the API; without one, the icon on its tint. */
 function CategoryIcon({ category, size }: { category: Category; size: number }) {
   return (
     <span
       className="flex shrink-0 items-center justify-center overflow-hidden rounded-full"
       style={{ backgroundColor: category.tint ?? "#eeeeef", width: size, height: size }}
     >
-      {category.icon && (
-        <Image src={category.icon} alt="" width={size} height={size} className="size-[62%] object-contain" />
+      {category.image ? (
+        <Image src={category.image} alt="" width={size} height={size} className="size-full object-cover object-top" />
+      ) : (
+        category.icon && (
+          <Image src={category.icon} alt="" width={size} height={size} className="size-[62%] object-contain" />
+        )
       )}
     </span>
   );

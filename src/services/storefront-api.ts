@@ -230,10 +230,11 @@ export function toProduct(p: ApiProduct): ProductSummary {
   };
 }
 
-const SORT: Record<NonNullable<ProductFilters["sort"]>, "newest" | "price_asc" | "price_desc" | undefined> = {
-  // No sort: the API ranks search results by match.
-  relevance: undefined,
+const SORT: Record<NonNullable<ProductFilters["sort"]>, NonNullable<StoreProductQuery["sort"]>> = {
+  relevance: "relevance",
   newest: "newest",
+  trending: "trending",
+  "top-rated": "top_rated",
   "price-asc": "price_asc",
   "price-desc": "price_desc",
 };
@@ -244,7 +245,7 @@ export type StoreProductQuery = {
   collection?: string;
   /** Category path, e.g. "women/clothing"; includes everything under it. */
   category?: string;
-  sort?: "newest" | "trending" | "top_rated" | "price_asc" | "price_desc";
+  sort?: "relevance" | "newest" | "trending" | "top_rated" | "price_asc" | "price_desc";
   sizes?: string[];
   colors?: string[];
   /** e.g. "fabric:Lawn|Cotton,occasion:Eid" */
@@ -282,6 +283,8 @@ function getProductPage(filters: ProductFilters, limit: number) {
     category: filters.category,
     sort: filters.sort ? SORT[filters.sort] : undefined,
     sizes: filters.sizes,
+    colors: filters.colors,
+    minRating: filters.minRating,
     minPrice: filters.minPrice,
     maxPrice: filters.maxPrice,
     search: filters.q,
@@ -464,9 +467,43 @@ export async function fetchSearchSuggestions(search: string): Promise<SearchSugg
   return { query: s.query, products: s.products.map(toProduct), productTotal: s.productTotal, brands: s.brands, categories: s.categories };
 }
 
-/** No facets endpoint yet: sizes come from the first 100 matching products (sizes filter left off). */
-export async function fetchStoreFacets(filters: ProductFilters): Promise<ProductFacets> {
-  const { data } = await getProductPage(
+/** Products opened one by one to learn their colours and category, which the list leaves out. */
+const FACET_DETAILS = 40;
+
+/** Colours and categories of these products. A product that fails to load is skipped. */
+async function fetchDetailFacets(slugs: string[]): Promise<Pick<ProductFacets, "colors" | "categories">> {
+  const products = await Promise.all(
+    slugs.map((slug) =>
+      apiClient
+        .get<Envelope<ApiProductDetail>>(endpoints.storeProduct(slug), { query: market() })
+        .then((res) => res.data)
+        .catch(() => null),
+    ),
+  );
+  const colors = new Map<string, number>();
+  const categories = new Map<string, { name: string; count: number }>();
+  for (const p of products) {
+    if (!p) continue;
+    // The API splits colors on commas, so a name holding one can't be filtered.
+    for (const color of new Set(p.variants.map((v) => v.color?.trim())))
+      if (color && !color.includes(",")) colors.set(color, (colors.get(color) ?? 0) + 1);
+    if (p.category) categories.set(p.category.path, { name: p.category.name, count: (categories.get(p.category.path)?.count ?? 0) + 1 });
+  }
+  const names = [...categories.values()].map((c) => c.name);
+  // "Sneakers" sits under Women, Men and Kids: show which one when names repeat.
+  const label = (path: string, name: string) =>
+    names.filter((n) => n === name).length > 1 ? `${name} (${path.split("/")[0]})` : name;
+  return {
+    colors: [...colors].map(([value, count]) => ({ value, label: value, count })).sort((a, b) => a.label.localeCompare(b.label)),
+    categories: [...categories]
+      .map(([value, { name, count }]) => ({ value, label: label(value, name), count }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+  };
+}
+
+/** No facets endpoint yet: the options come from the first 100 matching products, colours and categories from the first 40. */
+export async function fetchStoreFacets(filters: ProductFilters): Promise<ProductFacets & { complete: boolean }> {
+  const { data, meta } = await getProductPage(
     { brand: filters.brand, collection: filters.collection, category: filters.category, q: filters.q, sale: filters.sale, onSale: filters.onSale },
     100,
   );
@@ -478,7 +515,17 @@ export async function fetchStoreFacets(filters: ProductFilters): Promise<Product
     .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
     .map(([value, count]) => ({ value, label: value, count }));
   const prices = data.map((p) => p.price.amountMinor);
-  return { sizes, price: { min: prices.length ? Math.min(...prices) : 0, max: prices.length ? Math.max(...prices) : 0 } };
+  const sales = new Map<string, { name: string; count: number }>();
+  for (const { sale } of data) if (sale) sales.set(sale.slug, { name: sale.name, count: (sales.get(sale.slug)?.count ?? 0) + 1 });
+  return {
+    sizes,
+    price: { min: prices.length ? Math.min(...prices) : 0, max: prices.length ? Math.max(...prices) : 0 },
+    topRating: Math.max(0, ...data.map((p) => p.rating?.average ?? 0)),
+    sales: [...sales].map(([value, { name, count }]) => ({ value, label: name, count })),
+    // Every product was opened, so its categories are the full list.
+    complete: meta.total <= FACET_DETAILS,
+    ...(await fetchDetailFacets(data.slice(0, FACET_DETAILS).map((p) => p.slug))),
+  };
 }
 
 /* Product page */
