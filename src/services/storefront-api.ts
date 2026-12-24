@@ -153,23 +153,6 @@ export const ALL_COLLECTION: Collection = {
 };
 
 /**
- * TEMP: dev-only log of a homepage API call (name, request, full response) in the terminal running next dev.
- * Calls are cached ("use cache"), so a log shows only when the cache refills. Remove once the home page is done.
- */
-function logApi(name: string, path: string, query: object, response: unknown) {
-  if (process.env.NODE_ENV !== "development") return;
-  const qs = new URLSearchParams(
-    Object.entries(query)
-      .filter(([, v]) => v !== undefined && v !== "")
-      .map(([k, v]) => [k, Array.isArray(v) ? v.join(",") : String(v)]),
-  ).toString();
-  console.log(`
-[API] ${name}
-GET ${path}${qs ? `?${qs}` : ""}
-${JSON.stringify(response, null, 2)}`);
-}
-
-/**
  * Every storefront call sends market=ALL, so all products and stores show whatever country the
  * shopper picks; prices come back in PKR and the browser converts them (see useLocaleStore).
  */
@@ -263,7 +246,7 @@ export type StoreProductQuery = {
   limit?: number;
 };
 
-async function getProducts(query: StoreProductQuery, logAs?: string) {
+async function getProducts(query: StoreProductQuery) {
   const params = {
     ...market(),
     ...query,
@@ -271,7 +254,6 @@ async function getProducts(query: StoreProductQuery, logAs?: string) {
     colors: query.colors?.length ? query.colors : undefined,
   };
   const res = await apiClient.get<Envelope<ApiList<ApiProduct>>>(endpoints.storeProducts, { query: params });
-  if (logAs) logApi(logAs, endpoints.storeProducts, params, res);
   return res.data;
 }
 
@@ -306,18 +288,16 @@ function toPaginated(list: ApiList<ApiProduct>): Paginated<ProductSummary> {
 }
 
 /** Product cards with any of the API's filters (home page tabs and filter chips). */
-/** logAs: name for the dev-only API log. */
-export async function fetchProductCards(query: StoreProductQuery, logAs?: string): Promise<Paginated<ProductSummary>> {
-  return toPaginated(await getProducts(query, logAs));
+export async function fetchProductCards(query: StoreProductQuery): Promise<Paginated<ProductSummary>> {
+  return toPaginated(await getProducts(query));
 }
 
 /* Public calls */
 
 /** One page of the brands directory. */
-export async function fetchBrandPage(page: number, limit: number, logAs?: string): Promise<Paginated<Brand>> {
+export async function fetchBrandPage(page: number, limit: number): Promise<Paginated<Brand>> {
   const params = { ...market(), page, limit };
   const res = await apiClient.get<Envelope<ApiList<ApiBrand>>>(endpoints.brands, { query: params });
-  if (logAs) logApi(logAs, endpoints.brands, params, res);
   const { data } = res;
   // Older servers leave productCount out; fill it from each brand's product total.
   const items = await Promise.all(
@@ -337,8 +317,8 @@ export async function fetchBrandPage(page: number, limit: number, logAs?: string
 }
 
 /** Every brand (sitemap, static params). The API caps a page at 100. */
-export async function fetchBrands(logAs?: string): Promise<Brand[]> {
-  return (await fetchBrandPage(1, 100, logAs)).items;
+export async function fetchBrands(): Promise<Brand[]> {
+  return (await fetchBrandPage(1, 100)).items;
 }
 
 /** Throws ApiError 404 when the brand doesn't exist. */
@@ -596,8 +576,6 @@ function toProductDetail(p: ApiProductDetail): Product {
 /** Throws ApiError 404 ("This product is not available") when it doesn't exist. */
 export async function fetchProduct(slug: string): Promise<Product> {
   const res = await apiClient.get<Envelope<ApiProductDetail>>(endpoints.storeProduct(slug), { query: market() });
-  // TEMP: remove once the product page is done.
-  if (process.env.NODE_ENV === "development") console.log(`[product] ${slug}`, JSON.stringify(res, null, 2));
   return toProductDetail(res.data);
 }
 
@@ -629,7 +607,6 @@ function toCategory(c: ApiCategory): Category {
 
 export async function fetchCategoryTree(): Promise<Category[]> {
   const res = await apiClient.get<Envelope<ApiList<ApiCategory>>>(endpoints.storeCategories, { query: market() });
-  logApi("Category tree (left menu, category pages)", endpoints.storeCategories, market(), res);
   return res.data.data.map(toCategory);
 }
 
@@ -699,7 +676,6 @@ function toHeroSlides(home: ApiHome, stores: BrandShowcase[]) {
 /** GET /store/home: categories, banners and trending stores in one call. */
 export async function fetchHome(): Promise<HomeData> {
   const res = await apiClient.get<Envelope<ApiHome>>(endpoints.storeHome, { query: market() });
-  logApi("Home (categories, banners, trending stores)", endpoints.storeHome, market(), res);
   const { data } = res;
   const trendingStores = data.trendingStores.map(toShowcase);
   return {

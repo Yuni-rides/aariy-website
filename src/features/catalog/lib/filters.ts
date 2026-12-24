@@ -57,6 +57,17 @@ export function parseFilters(params: SearchParams): ProductFilters {
   };
 }
 
+/** Fixed scope of a listing, e.g. a collection, category, brand or sale. URL filters are applied on top. */
+export type ListingScope = Pick<ProductFilters, "collection" | "brand" | "category" | "sale" | "onSale">;
+
+export function listingFilters(params: SearchParams, scope: ListingScope): ProductFilters {
+  const picked = parseFilters(params);
+  const filters = { ...picked, ...scope };
+  // On a category page the Category filter narrows to one of its sub categories.
+  if (scope.category && picked.category?.startsWith(`${scope.category}/`)) filters.category = picked.category;
+  return filters;
+}
+
 export function hasActiveFilters(params: SearchParams): boolean {
   return FILTER_KEYS.some((key) => toArray(params[key]).length > 0);
 }

@@ -186,7 +186,7 @@ function liveQuery({ sort, filters, page }: TrendingQuery): StoreProductQuery {
 }
 
 async function liveTrending(query: TrendingQuery): Promise<TrendingPage> {
-  const result = await fetchProductCards(liveQuery(query), `Trending products (tab: ${query.sort}, page ${query.page})`);
+  const result = await fetchProductCards(liveQuery(query));
   return { items: result.items, page: result.page, hasMore: result.page < result.totalPages };
 }
 
@@ -201,10 +201,10 @@ async function liveHome(): Promise<HomePage> {
   const [home, categoryTree, brands, trending, ...tabs] = await Promise.all([
     fetchHome(),
     getCategoryTree(),
-    fetchBrands("Brands (Trending products › Brands filter)"),
+    fetchBrands(),
     liveTrending({ sort: "recommended", filters: {}, page: 1 }),
     ...AUDIENCES.map((category) =>
-      fetchProductCards({ sort: "newest", category, limit: NEW_ARRIVALS_LIMIT }, `New Arrivals (${category})`),
+      fetchProductCards({ sort: "newest", category, limit: NEW_ARRIVALS_LIMIT }),
     ),
   ]);
   return {

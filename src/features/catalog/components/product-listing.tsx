@@ -1,18 +1,16 @@
 import type { ReactNode } from "react";
-import { ProductGrid, ProductGridSkeleton } from "@/components/product";
+import { ProductGridSkeleton } from "@/components/product";
 import { ButtonLink, EmptyState, Skeleton } from "@/components/ui";
 import { getProductFacets, listBrandCollections, listProducts } from "@/services";
-import type { ProductFilters } from "@/types";
-import { parseFilters, type SearchParams } from "../lib/filters";
+import { buildQuery, listingFilters, type ListingScope, type SearchParams } from "../lib/filters";
 import { ActiveFilters } from "./active-filters";
 import { FilterBar } from "./filter-bar";
-import { Pagination } from "./pagination";
+import { ProductFeed } from "./product-feed";
 
 type ProductListingProps = {
   basePath: string;
   searchParams: Promise<SearchParams>;
-  /** Fixed scope of the listing, e.g. a collection, category, brand or sale. URL filters are applied on top. */
-  scope: Pick<ProductFilters, "collection" | "brand" | "category" | "sale" | "onSale">;
+  scope: ListingScope;
   /** The collection comes from tabs above the listing, so it isn't shown as a removable filter. */
   lockCollection?: boolean;
   /** Shown instead of the default "No products found" when nothing matches. */
@@ -26,10 +24,7 @@ type ProductListingProps = {
  */
 export async function ProductListing({ basePath, searchParams, scope, lockCollection, empty }: ProductListingProps) {
   const params = await searchParams;
-  const picked = parseFilters(params);
-  const filters = { ...picked, ...scope };
-  // On a category page the Category filter narrows to one of its sub categories.
-  if (scope.category && picked.category?.startsWith(`${scope.category}/`)) filters.category = picked.category;
+  const filters = listingFilters(params, scope);
   // The options cover the whole listing, so picking one doesn't remove the others.
   const [result, facets, collections] = await Promise.all([
     listProducts(filters),
@@ -63,9 +58,14 @@ export async function ProductListing({ basePath, searchParams, scope, lockCollec
             action={<ButtonLink href={basePath} variant="secondary">Clear filters</ButtonLink>}
           />)
         ) : (
-          <ProductGrid products={result.items} priorityCount={4} />
+          <ProductFeed
+            key={basePath + buildQuery(params)}
+            initial={result}
+            basePath={basePath}
+            params={params}
+            scope={scope}
+          />
         )}
-        <Pagination basePath={basePath} params={params} page={result.page} totalPages={result.totalPages} />
       </div>
     </div>
   );
