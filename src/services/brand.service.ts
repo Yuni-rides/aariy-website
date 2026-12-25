@@ -19,7 +19,7 @@ export async function listBrands(): Promise<Brand[]> {
 /** One page of the brands directory (/brands?page=n). */
 export async function listBrandPage(page: number): Promise<Paginated<Brand>> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("minutes");
   cacheTag(cacheTags.brands);
   if (!useMockBrands) return fetchBrandPage(page, BRANDS_PAGE_SIZE);
   const all = mock.listBrands();
@@ -34,7 +34,7 @@ export async function listBrandPage(page: number): Promise<Paginated<Brand>> {
 
 export async function getBrandBySlug(slug: string): Promise<Brand | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("minutes");
   cacheTag(cacheTags.brands, cacheTags.brand(slug));
   if (useMockBrands) return mock.getBrand(slug);
   try {
@@ -66,7 +66,7 @@ export async function listBrandShowcases(options: {
 /** Collections inside one brand's store, for its Collections tab. */
 export async function listBrandCollections(slug: string): Promise<BrandCollection[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("minutes");
   cacheTag(cacheTags.brand(slug), cacheTags.products);
   if (useMockBrands) return mock.listBrandCollections(slug);
   return fetchBrandCollections(slug);
