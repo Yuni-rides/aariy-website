@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { ButtonLink, EmptyState } from "@/components/ui";
 import { routes } from "@/config/routes";
+import { PriceText } from "@/features/locale/components/price-text";
 import { formatDate } from "@/lib/date";
-import { formatMoney } from "@/lib/money";
 import type { OrderSummary } from "@/types";
 import { OrderStatusBadge } from "./order-status-badge";
 
-export function OrderList({ orders }: { orders: OrderSummary[] }) {
+export function OrderList({ orders, searched }: { orders: OrderSummary[]; searched?: boolean }) {
   if (orders.length === 0) {
-    return (
+    return searched ? (
+      <EmptyState title="No matching orders" description="Try another order number." />
+    ) : (
       <EmptyState
         title="No orders yet"
         description="When you place an order it will appear here."
@@ -28,10 +30,11 @@ export function OrderList({ orders }: { orders: OrderSummary[] }) {
             </div>
             <OrderStatusBadge status={order.status} />
             <p className="text-sm text-muted">
-              {order.itemCount} {order.itemCount === 1 ? "item" : "items"} from {order.brandCount}{" "}
-              {order.brandCount === 1 ? "brand" : "brands"}
+              From {order.brands} {order.brands === 1 ? "brand" : "brands"}
             </p>
-            <p className="ml-auto font-medium">{formatMoney(order.total)}</p>
+            <p className="ml-auto font-medium">
+              <PriceText value={order.total} />
+            </p>
           </Link>
         </li>
       ))}

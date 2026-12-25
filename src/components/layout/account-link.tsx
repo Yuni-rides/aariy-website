@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { HeartIcon, OrdersIcon, UserIcon } from "@/components/icons";
 import { routes } from "@/config/routes";
 import { signOutAction } from "@/features/auth/actions";
+import { syncWishlistSession } from "@/features/wishlist/store/wishlist-store";
 import { cn } from "@/lib/utils";
 
 type Viewer = { name: string; email: string };
@@ -21,6 +22,9 @@ const initials = (name: string) =>
 /** Signed out: a link to sign in. Signed in: the buyer's initials, opening a profile menu. */
 export function AccountLink({ customer, className }: { customer: Viewer | null; className?: string }) {
   const pathname = usePathname();
+  const signedIn = customer !== null;
+  // Keep the wishlist heart in step after signing in or out.
+  useEffect(() => syncWishlistSession(signedIn), [signedIn]);
 
   if (!customer) {
     const next = pathname === routes.login() ? routes.account() : pathname;

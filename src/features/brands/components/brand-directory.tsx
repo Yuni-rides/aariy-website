@@ -22,9 +22,11 @@ export function BrandDirectory({ brands }: { brands: Brand[] }) {
                 {brand.name}
                 {brand.verified && <ShieldIcon className="text-success" aria-label="Verified brand" />}
               </p>
-              <p className="text-sm text-muted">{brand.tagline}</p>
+              {brand.tagline && <p className="text-sm text-muted">{brand.tagline}</p>}
               <p className="mt-auto pt-3 text-xs text-muted">
-                {brand.city} · {brand.productCount} products
+                {[brand.city, `${brand.productCount} ${brand.productCount === 1 ? "product" : "products"}`]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
             </div>
           </Link>

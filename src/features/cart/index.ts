@@ -1,2 +1,2 @@
 export * from "./components";
-export { useCartStore, useHydrated, groupLinesByBrand, cartSubtotal, cartCount } from "./store/cart-store";
+export { useCartStore, useHydrated, ensureCartLoaded } from "./store/cart-store";

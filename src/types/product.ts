@@ -28,6 +28,20 @@ export type Audience = "women" | "men" | "kids";
 
 export type ProductRating = { average: number; count: number };
 
+export type ProductSale = { name: string; slug: string; percent: number };
+
+/** A sale running now (GET /store/sales). Prices arrive already discounted. */
+export type Sale = {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  image?: ImageAsset;
+  discountPercent: number;
+  startsAt: string;
+  endsAt: string;
+};
+
 /** Lightweight shape used in grids and cards. */
 export type ProductSummary = {
   id: string;
@@ -36,6 +50,8 @@ export type ProductSummary = {
   brand: BrandSummary;
   price: Money;
   compareAtPrice?: Money;
+  /** The running sale this price comes from (for the "-30%" badge). */
+  sale?: ProductSale;
   image: ImageAsset;
   hoverImage?: ImageAsset;
   isNew: boolean;
@@ -67,15 +83,33 @@ export type Product = Omit<ProductSummary, "image" | "hoverImage" | "sizes"> & {
   createdAt: string;
 };
 
-export type SortOption = "newest" | "price-asc" | "price-desc";
+/** relevance: for a search; best matches and matching brands first. */
+export type SortOption = "relevance" | "newest" | "trending" | "top-rated" | "price-asc" | "price-desc";
+
+/** The search box dropdown (GET /store/home?search= → search). */
+export type SearchSuggestions = {
+  query: string;
+  products: ProductSummary[];
+  productTotal: number;
+  brands: { id: string; name: string; slug: string }[];
+  /** path: the category's place in the tree, e.g. "women/unstitched/lawn". */
+  categories: { id: string; name: string; slug: string; path: string }[];
+};
 
 export type ProductFilters = {
   collection?: string;
+  /** One sale's products (sale slug). */
+  sale?: string;
+  /** Products in any running sale (the Sale page). */
+  onSale?: boolean;
   /** Category id; matches products filed under it or any of its children. */
   category?: string;
   brand?: string;
   q?: string;
   sizes?: string[];
+  colors?: string[];
+  /** Average rating of at least this many stars. */
+  minRating?: number;
   minPrice?: number;
   maxPrice?: number;
   sort?: SortOption;
@@ -88,4 +122,13 @@ export type FacetOption = { value: string; label: string; count: number };
 export type ProductFacets = {
   sizes: FacetOption[];
   price: { min: number; max: number };
+  colors?: FacetOption[];
+  /** value: the category path ("beauty/makeup/lipstick"). */
+  categories?: FacetOption[];
+  /** Highest average rating among the products; 0 when none is rated. */
+  topRating?: number;
+  /** Running sales these products are in. value: the sale's slug. */
+  sales?: FacetOption[];
+  /** The brand's collections, on its page. value: the collection's slug. */
+  collections?: FacetOption[];
 };

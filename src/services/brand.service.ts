@@ -1,24 +1,44 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { useMocks } from "@/config/env";
+import { useMockBrands, useMocks } from "@/config/env";
 import { apiClient, cacheTags, endpoints, isNotFound } from "@/lib/api";
 import * as mock from "@/mocks/handlers";
-import type { Brand, BrandCollection, BrandShowcase } from "@/types";
+import type { Brand, BrandCollection, BrandShowcase, Paginated } from "@/types";
+import { fetchBrand, fetchBrandCollections, fetchBrandPage, fetchBrands } from "./storefront-api";
+
+/** Brands per page on /brands. Fills 2 and 3 column rows evenly. */
+export const BRANDS_PAGE_SIZE = 24;
 
 export async function listBrands(): Promise<Brand[]> {
   "use cache";
   cacheLife("hours");
   cacheTag(cacheTags.brands);
-  if (useMocks) return mock.listBrands();
-  return apiClient.get(endpoints.brands);
+  if (useMockBrands) return mock.listBrands();
+  return fetchBrands();
+}
+
+/** One page of the brands directory (/brands?page=n). */
+export async function listBrandPage(page: number): Promise<Paginated<Brand>> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(cacheTags.brands);
+  if (!useMockBrands) return fetchBrandPage(page, BRANDS_PAGE_SIZE);
+  const all = mock.listBrands();
+  return {
+    items: all.slice((page - 1) * BRANDS_PAGE_SIZE, page * BRANDS_PAGE_SIZE),
+    page,
+    pageSize: BRANDS_PAGE_SIZE,
+    total: all.length,
+    totalPages: Math.max(1, Math.ceil(all.length / BRANDS_PAGE_SIZE)),
+  };
 }
 
 export async function getBrandBySlug(slug: string): Promise<Brand | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("minutes");
   cacheTag(cacheTags.brands, cacheTags.brand(slug));
-  if (useMocks) return mock.getBrand(slug);
+  if (useMockBrands) return mock.getBrand(slug);
   try {
-    return await apiClient.get<Brand>(endpoints.brand(slug));
+    return await fetchBrand(slug);
   } catch (error) {
     if (isNotFound(error)) return null;
     throw error;
@@ -46,8 +66,8 @@ export async function listBrandShowcases(options: {
 /** Collections inside one brand's store, for its Collections tab. */
 export async function listBrandCollections(slug: string): Promise<BrandCollection[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("minutes");
   cacheTag(cacheTags.brand(slug), cacheTags.products);
-  if (useMocks) return mock.listBrandCollections(slug);
-  return apiClient.get(endpoints.brandCollections(slug));
+  if (useMockBrands) return mock.listBrandCollections(slug);
+  return fetchBrandCollections(slug);
 }

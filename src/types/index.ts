@@ -7,3 +7,5 @@ export type * from "./order";
 export type * from "./customer";
 export type * from "./category";
 export type * from "./review";
+export type * from "./home";
+export type * from "./account";

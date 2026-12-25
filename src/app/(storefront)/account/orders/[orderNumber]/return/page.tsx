@@ -4,11 +4,12 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { ReturnRequestForm } from "@/features/account";
-import { getMyOrder } from "@/services";
+import { forBuyerOrNull } from "@/features/account/lib/require-buyer";
+import { getOrder } from "@/services";
 
 async function ReturnContent({ params }: { params: PageProps<"/account/orders/[orderNumber]/return">["params"] }) {
   const { orderNumber } = await params;
-  const order = await getMyOrder(orderNumber);
+  const order = await forBuyerOrNull(routes.orderReturn(orderNumber), () => getOrder(orderNumber));
   if (!order) notFound();
   return (
     <>

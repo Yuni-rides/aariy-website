@@ -6,8 +6,9 @@ export type ProductReview = {
   authorName: string;
   rating: ReviewRating;
   title?: string;
-  body: string;
-  /** Size the buyer ordered, when they said. */
+  /** Optional on the API: a buyer may leave stars only. */
+  body?: string;
+  /** Size the buyer ordered, when they said (sample data only; the API has no size). */
   size?: string;
   /** The buyer has a delivered order containing this product. */
   verifiedPurchase: boolean;
@@ -40,9 +41,17 @@ export type ReviewPage = {
   summary: ReviewSummary;
 };
 
+/** POST /store/products/:slug/reviews. Sending again updates the buyer's review. */
 export type ReviewInput = {
   rating: ReviewRating;
   title?: string;
-  body: string;
-  size?: string;
+  body?: string;
+};
+
+/** The signed-in buyer's own review of a product (myReview on the list call). */
+export type MyReview = {
+  id: string;
+  rating: ReviewRating;
+  title?: string;
+  body?: string;
 };

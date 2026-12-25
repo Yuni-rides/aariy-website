@@ -2,20 +2,20 @@ import { CashIcon, ShieldIcon } from "@/components/icons";
 
 const methods = [
   {
-    value: "cod",
+    value: "COD",
     title: "Cash on delivery",
-    description: "Pay in cash when your order arrives. We'll call to confirm before dispatch.",
+    description: "Pay in cash when your order arrives. You'll confirm the order on the next screen.",
     icon: CashIcon,
   },
   {
-    value: "card",
+    value: "CARD",
     title: "Debit / credit card",
-    description: "Pay securely on our payment partner's page. Card details never touch Aariy.",
+    description: "Pay securely on our payment partner's page within 15 minutes. Card details never touch Aariy.",
     icon: ShieldIcon,
   },
 ] as const;
 
-export function PaymentMethods({ error, selected = "cod" }: { error?: string; selected?: string }) {
+export function PaymentMethods({ error, selected = "COD" }: { error?: string; selected?: string }) {
   return (
     <fieldset aria-describedby={error ? "paymentMethod-error" : undefined}>
       <legend className="sr-only">Payment method</legend>

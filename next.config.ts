@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  experimental: {
+    // Return photos (up to 3 × 4 MB) and profile photos go through server actions.
+    serverActions: { bodySizeLimit: "13mb" },
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: cdnHost ? [{ protocol: "https", hostname: cdnHost }] : [],

@@ -9,7 +9,7 @@ type ProductGridProps = {
   priorityCount?: number;
 };
 
-const gridClass =
+export const productGridClass =
   "grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 xl:grid-cols-4";
 
 export function ProductGrid({
@@ -18,7 +18,7 @@ export function ProductGrid({
   priorityCount = 0,
 }: ProductGridProps) {
   return (
-    <ul className={cn(gridClass, className)}>
+    <ul className={cn(productGridClass, className)}>
       {products.map((product, i) => (
         <li key={product.id}>
           <ProductCard product={product} priority={i < priorityCount} />
@@ -30,7 +30,7 @@ export function ProductGrid({
 
 export function ProductGridSkeleton({ count = 8 }: { count?: number }) {
   return (
-    <ul className={gridClass} aria-label="Loading products">
+    <ul className={productGridClass} aria-label="Loading products">
       {Array.from({ length: count }, (_, i) => (
         <li key={i} className="flex flex-col gap-3">
           <Skeleton className="aspect-[3/4] w-full rounded-card" />

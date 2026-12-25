@@ -15,17 +15,16 @@ const TABS: { value: Audience; label: string; icon: string }[] = [
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
+/** Newest products per tab; each tab's list arrives with the page, so switching is instant. */
 export function NewArrivals({
   products,
-  limit = 10,
+  limit = 12,
 }: {
-  products: ProductSummary[];
+  products: Record<Audience, ProductSummary[]>;
   limit?: number;
 }) {
   const [audience, setAudience] = useState<Audience>("women");
-  const visible = products
-    .filter((p) => p.isNew && p.audience === audience)
-    .slice(0, limit);
+  const visible = products[audience].slice(0, limit);
 
   return (
     <section aria-labelledby="new-arrivals" className="container-site">

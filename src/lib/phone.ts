@@ -27,6 +27,12 @@ function toInternational({ number, country }: z.infer<typeof phoneParts>, ctx: z
   return parsed.number; // E.164, e.g. +923001234567
 }
 
+/** Whether an E.164 number belongs to this country (+1 is shared by US and Canada, so the area code decides). */
+export function isPhoneOf(e164: string, country: string): boolean {
+  const parsed = parsePhoneNumberFromString(e164);
+  return parsed?.country === country || (!parsed?.country && parsed?.isValid() === true);
+}
+
 /** Required phone number from PhoneInput, checked for its country. Comes out as E.164 (+923001234567). */
 export const phoneSchema = phoneParts.transform(toInternational);
 

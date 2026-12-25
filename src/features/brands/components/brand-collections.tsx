@@ -1,55 +1,53 @@
-import Image from "@/components/ui/image";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui";
 import { routes } from "@/config/routes";
+import { cn } from "@/lib/utils";
 import type { BrandCollection } from "@/types";
 
-export function BrandCollections({
+/**
+ * One tab per collection in the brand's store. Plain links (?collection=slug),
+ * so each tab has its own URL and works without JavaScript.
+ */
+export function BrandCollectionTabs({
   brandSlug,
   collections,
+  active,
 }: {
   brandSlug: string;
   collections: BrandCollection[];
+  active: string;
 }) {
-  if (collections.length === 0) {
-    return (
-      <div className="container-site">
-        <EmptyState
-          title="No collections yet"
-          description="This store hasn't grouped its products into collections."
-        />
-      </div>
-    );
-  }
-
   return (
-    <ul className="container-site grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 md:gap-x-6">
-      {collections.map(({ collection, productCount, image }) => (
-        <li key={collection.slug}>
-          <Link
-            href={`${routes.brand(brandSlug)}?collection=${encodeURIComponent(collection.slug)}`}
-            className="group block"
-          >
-            <span className="relative block aspect-[4/5] overflow-hidden rounded-card bg-subtle">
-              {image && (
-                <Image
-                  src={image.url}
-                  alt=""
-                  fill
-                  sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
-                  className="object-cover transition-transform duration-700 ease-out-soft group-hover:scale-105"
-                />
-              )}
-            </span>
-            <span className="mt-3 block font-semibold group-hover:text-accent">
-              {collection.title}
-            </span>
-            <span className="text-sm text-muted">
-              {productCount} {productCount === 1 ? "item" : "items"}
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <nav aria-label="Collections" className="container-site mb-8">
+      <ul className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+        {collections.map(({ collection, productCount }) => {
+          const isActive = collection.slug === active;
+          return (
+            <li key={collection.slug} className="shrink-0">
+              <Link
+                href={`${routes.brandCollections(brandSlug)}?collection=${encodeURIComponent(collection.slug)}`}
+                scroll={false}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors",
+                  isActive ? "border-ink bg-ink text-bg" : "border-line bg-surface hover:border-ink",
+                )}
+              >
+                {collection.title}
+                <span className={cn("text-xs", isActive ? "text-bg/70" : "text-muted")}>{productCount}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+export function NoBrandCollections() {
+  return (
+    <div className="container-site">
+      <EmptyState title="No collections yet" description="This store hasn't grouped its products into collections." />
+    </div>
   );
 }

@@ -1,15 +1,16 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Button, Skeleton } from "@/components/ui";
+import { Button, ButtonLink, Skeleton } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { OrderList } from "@/features/account";
+import { forBuyer } from "@/features/account/lib/require-buyer";
 import { signOutAction } from "@/features/auth";
-import { getCurrentCustomer, listMyOrders } from "@/services";
+import { getCurrentCustomer, listOrders } from "@/services";
 
 async function AccountOverview() {
   const customer = await getCurrentCustomer();
   if (!customer) redirect(routes.login(routes.account()));
-  const orders = await listMyOrders();
+  const orders = await forBuyer(routes.account(), () => listOrders(1));
 
   return (
     <div className="flex flex-col gap-10">
@@ -25,8 +26,15 @@ async function AccountOverview() {
         </form>
       </header>
       <section>
-        <h2 className="mb-4 text-lg font-medium">Recent orders</h2>
-        <OrderList orders={orders.slice(0, 3)} />
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-medium">Recent orders</h2>
+          {orders.total > 3 && (
+            <ButtonLink href={routes.orders()} variant="link">
+              All orders
+            </ButtonLink>
+          )}
+        </div>
+        <OrderList orders={orders.items.slice(0, 3)} />
       </section>
     </div>
   );

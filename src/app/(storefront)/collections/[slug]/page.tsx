@@ -1,14 +1,15 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 import { routes } from "@/config/routes";
 import {
   CollectionHeader,
+  CollectionTabs,
   ProductListing,
   ProductListingSkeleton,
   hasActiveFilters,
 } from "@/features/catalog";
 import { buildMetadata } from "@/lib/seo";
-import { getCollectionBySlug, listCollections } from "@/services";
+import { getCollectionBySlug, listCollectionTabs, listCollections } from "@/services";
 
 export async function generateStaticParams() {
   const collections = await listCollections();
@@ -25,8 +26,10 @@ export async function generateMetadata({
 
   const filtered = hasActiveFilters(await searchParams);
   return buildMetadata({
-    title: collection.title,
-    description: collection.description,
+    // The admin's SEO title already carries the site name, so it skips the "| Aariee" template.
+    title: collection.metaTitle ?? collection.title,
+    absoluteTitle: Boolean(collection.metaTitle),
+    description: collection.metaDescription ?? collection.description,
     path: routes.collection(slug),
     noIndex: filtered || !collection.indexable,
   });
@@ -37,7 +40,9 @@ export default async function CollectionPage({
   searchParams,
 }: PageProps<"/collections/[slug]">) {
   const { slug } = await params;
-  const collection = await getCollectionBySlug(slug);
+  // Old menu link: sales have their own page now.
+  if (slug === "sale") permanentRedirect(routes.sales());
+  const [collection, tabs] = await Promise.all([getCollectionBySlug(slug), listCollectionTabs()]);
   if (!collection) notFound();
 
   return (
@@ -50,6 +55,7 @@ export default async function CollectionPage({
           { name: collection.title, href: routes.collection(slug) },
         ]}
       />
+      {tabs.some((t) => t.slug === slug) && <CollectionTabs collections={tabs} active={slug} />}
       <Suspense fallback={<ProductListingSkeleton />}>
         <ProductListing
           basePath={routes.collection(slug)}

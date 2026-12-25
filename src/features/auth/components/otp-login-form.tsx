@@ -7,6 +7,7 @@ import { MailIcon } from "@/components/icons";
 import { routes } from "@/config/routes";
 import { cn } from "@/lib/utils";
 import { otpAction, type OtpState } from "../actions";
+import { GuestDataFields } from "./guest-data-fields";
 
 const submit =
   "flex h-12 w-full items-center justify-center rounded-xl bg-accent text-[15px] font-medium text-accent-ink transition-colors hover:bg-accent-hover disabled:pointer-events-none disabled:opacity-60";
@@ -25,6 +26,7 @@ export function OtpLoginForm({ next }: { next?: string }) {
   return (
     <form action={formAction} className="flex flex-col" noValidate>
       {next && <input type="hidden" name="next" value={next} />}
+      <GuestDataFields />
       <AnimatePresence mode="wait" initial={false}>
         {state.step === "email" ? (
           <m.div key="email" {...slide} className="flex flex-col">

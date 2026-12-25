@@ -1,4 +1,4 @@
-import type { ProductRating, ProductReview, ReviewInput, ReviewPage, ReviewQuery, ReviewRating, ReviewSummary } from "@/types";
+import type { MyReview, ProductRating, ProductReview, ReviewInput, ReviewPage, ReviewQuery, ReviewRating, ReviewSummary } from "@/types";
 
 const NAMES = ["Ayesha K.", "Fatima R.", "Hira S.", "Mahnoor A.", "Zainab M.", "Sana T.", "Amna B.", "Iqra H.", "Maryam N.", "Rabia J.", "Komal F.", "Noor U."];
 const SIZES = ["XS", "S", "M", "L", "XL"];
@@ -50,8 +50,8 @@ function seededReviews(productId: string, n: number): ProductReview[] {
  * runs (kept in memory, gone on restart). Replaced by /v1/store/products/{slug}/reviews.
  */
 const store = new Map<string, ProductReview[]>();
-/** One review per buyer per product. */
-const authors = new Set<string>();
+/** One review per buyer per product: "productId:customerId" → review id. */
+const authors = new Map<string, string>();
 
 function reviewsFor(productId: string): ProductReview[] {
   let list = store.get(productId);
@@ -98,11 +98,25 @@ export function listReviews(productId: string, query: ReviewQuery = {}): ReviewP
   };
 }
 
-export function hasReviewed(productId: string, customerId: string): boolean {
-  return authors.has(`${productId}:${customerId}`);
+export function ownReview(productId: string, customerId: string): MyReview | null {
+  const id = authors.get(`${productId}:${customerId}`);
+  const r = id ? reviewsFor(productId).find((x) => x.id === id) : undefined;
+  return r ? { id: r.id, rating: r.rating, title: r.title, body: r.body } : null;
 }
 
-export function addReview(productId: string, customer: { id: string; name: string }, input: ReviewInput): ProductReview {
+/** Writes the buyer's review, or updates it when they already have one (like the API). */
+export function saveReview(
+  productId: string,
+  customer: { id: string; name: string },
+  input: ReviewInput,
+): { review: ProductReview; updated: boolean } {
+  const list = reviewsFor(productId);
+  const key = `${productId}:${customer.id}`;
+  const existing = list.find((r) => r.id === authors.get(key));
+  if (existing) {
+    Object.assign(existing, { rating: input.rating, title: input.title, body: input.body });
+    return { review: existing, updated: true };
+  }
   const [first, last] = customer.name.trim().split(/\s+/);
   const review: ProductReview = {
     id: `rev_${productId}_${Date.now()}`,
@@ -111,7 +125,18 @@ export function addReview(productId: string, customer: { id: string; name: strin
     verifiedPurchase: false,
     createdAt: new Date().toISOString(),
   };
-  reviewsFor(productId).unshift(review);
-  authors.add(`${productId}:${customer.id}`);
-  return review;
+  list.unshift(review);
+  authors.set(key, review.id);
+  return { review, updated: false };
+}
+
+export function deleteReview(productId: string, customerId: string): boolean {
+  const key = `${productId}:${customerId}`;
+  const id = authors.get(key);
+  if (!id) return false;
+  const list = reviewsFor(productId);
+  const at = list.findIndex((r) => r.id === id);
+  if (at >= 0) list.splice(at, 1);
+  authors.delete(key);
+  return true;
 }

@@ -30,7 +30,12 @@ export function ProductInfo({ product }: { product: Product }) {
             </span>
           </a>
         )}
-        <Price price={product.price} compareAt={product.compareAtPrice} size="lg" />
+        <Price price={product.price} compareAt={product.compareAtPrice} percent={product.sale?.percent} size="lg" />
+        {product.sale && (
+          <Link href={routes.sale(product.sale.slug)} className="w-fit text-sm font-medium text-accent hover:underline">
+            {product.sale.name} · {product.sale.percent}% off
+          </Link>
+        )}
         <p className="text-xs text-muted">Inclusive of all taxes</p>
       </div>
 

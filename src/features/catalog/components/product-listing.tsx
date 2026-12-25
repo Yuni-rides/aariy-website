@@ -1,46 +1,71 @@
-import { ProductGrid, ProductGridSkeleton } from "@/components/product";
+import type { ReactNode } from "react";
+import { ProductGridSkeleton } from "@/components/product";
 import { ButtonLink, EmptyState, Skeleton } from "@/components/ui";
-import { getProductFacets, listProducts } from "@/services";
-import type { ProductFilters } from "@/types";
-import { parseFilters, type SearchParams } from "../lib/filters";
+import { getProductFacets, listBrandCollections, listProducts } from "@/services";
+import { buildQuery, listingFilters, type ListingScope, type SearchParams } from "../lib/filters";
 import { ActiveFilters } from "./active-filters";
-import { FilterForm } from "./filter-form";
-import { Pagination } from "./pagination";
+import { FilterBar } from "./filter-bar";
+import { ProductFeed } from "./product-feed";
 
 type ProductListingProps = {
   basePath: string;
   searchParams: Promise<SearchParams>;
-  /** Fixed scope of the listing, e.g. a collection, category or brand. URL filters are applied on top. */
-  scope: Pick<ProductFilters, "collection" | "brand" | "category">;
+  scope: ListingScope;
+  /** The collection comes from tabs above the listing, so it isn't shown as a removable filter. */
+  lockCollection?: boolean;
+  /** Shown instead of the default "No products found" when nothing matches. */
+  empty?: ReactNode;
 };
 
 /**
- * Shared listing used by collection, brand and search pages.
+ * Shared listing used by collection, brand, sale and search pages.
  * Reads searchParams, so the page renders it inside <Suspense>;
  * the header and layout above stay in the static shell.
  */
-export async function ProductListing({ basePath, searchParams, scope }: ProductListingProps) {
+export async function ProductListing({ basePath, searchParams, scope, lockCollection, empty }: ProductListingProps) {
   const params = await searchParams;
-  const filters = { ...parseFilters(params), ...scope };
-  const [result, facets] = await Promise.all([listProducts(filters), getProductFacets(filters)]);
+  const filters = listingFilters(params, scope);
+  // The options cover the whole listing, so picking one doesn't remove the others.
+  const [result, facets, collections] = await Promise.all([
+    listProducts(filters),
+    getProductFacets({ collection: filters.collection, q: filters.q, ...scope }),
+    // On the brand page only; its Collections page has tabs for this.
+    scope.brand && !scope.collection ? listBrandCollections(scope.brand) : [],
+  ]);
 
   return (
-    <div className="container-site grid gap-10 lg:grid-cols-[15rem_1fr]">
-      <aside aria-label="Filters" className="lg:sticky lg:top-24 lg:self-start">
-        <FilterForm facets={facets} params={params} total={result.total} />
-      </aside>
+    <div className="container-site">
+      <FilterBar
+        facets={{
+          ...facets,
+          // A single sale's page has nothing more to pick.
+          sales: scope.sale ? [] : facets.sales,
+          collections: collections.map(({ collection, productCount }) => ({
+            value: collection.slug,
+            label: collection.title,
+            count: productCount,
+          })),
+        }}
+        params={params}
+        total={result.total}
+      />
       <div>
-        <ActiveFilters basePath={basePath} params={params} />
+        <ActiveFilters basePath={basePath} params={params} lockCollection={lockCollection} />
         {result.items.length === 0 ? (
-          <EmptyState
+          (empty ?? <EmptyState
             title="No products found"
             description="Try removing a filter or searching for something else."
             action={<ButtonLink href={basePath} variant="secondary">Clear filters</ButtonLink>}
-          />
+          />)
         ) : (
-          <ProductGrid products={result.items} priorityCount={4} />
+          <ProductFeed
+            key={basePath + buildQuery(params)}
+            initial={result}
+            basePath={basePath}
+            params={params}
+            scope={scope}
+          />
         )}
-        <Pagination basePath={basePath} params={params} page={result.page} totalPages={result.totalPages} />
       </div>
     </div>
   );
@@ -48,11 +73,11 @@ export async function ProductListing({ basePath, searchParams, scope }: ProductL
 
 export function ProductListingSkeleton() {
   return (
-    <div className="container-site grid gap-10 lg:grid-cols-[15rem_1fr]">
-      <div className="hidden flex-col gap-4 lg:flex">
-        <Skeleton className="h-10 w-full" />
-        <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-40 w-full" />
+    <div className="container-site">
+      <div className="mb-6 flex gap-2.5 overflow-hidden">
+        {Array.from({ length: 5 }, (_, i) => (
+          <Skeleton key={i} className="h-11 w-28 shrink-0" />
+        ))}
       </div>
       <ProductGridSkeleton />
     </div>

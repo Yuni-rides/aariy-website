@@ -18,7 +18,8 @@ const MAX_PER_ORDER = 10;
 
 /** Size, quantity and add to basket. Only this block of the product page hydrates. */
 export function AddToCart({ product }: AddToCartProps) {
-  const addItem = useCartStore((s) => s.addItem);
+  const add = useCartStore((s) => s.add);
+  const [pending, setPending] = useState(false);
   const [variantId, setVariantId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
@@ -26,22 +27,20 @@ export function AddToCart({ product }: AddToCartProps) {
   const variant = product.variants.find((v) => v.id === variantId);
   const maxQuantity = Math.max(1, Math.min(variant?.stock ?? MAX_PER_ORDER, MAX_PER_ORDER));
 
-  function handleAdd() {
+  async function handleAdd() {
     if (!variant) {
       setError("Please choose a size");
       return;
     }
-    addItem({
-      variantId: variant.id,
-      productId: product.id,
-      productSlug: product.slug,
-      name: product.name,
-      size: variant.size,
-      brand: product.brand,
-      image: product.images[0],
-      unitPrice: product.price,
-      maxQuantity: variant.stock,
-    }, quantity);
+    setPending(true);
+    setError(null);
+    const result = await add(variant.id, quantity, product.images[0]);
+    setPending(false);
+    if (!result.ok) {
+      // e.g. "Only 3 left in stock" from the API.
+      setError(result.error ?? "We couldn't add this to your basket.");
+      return;
+    }
     setAdded(true);
     setTimeout(() => setAdded(false), 2500);
   }
@@ -121,8 +120,8 @@ export function AddToCart({ product }: AddToCartProps) {
         </div>
       </div>
 
-      <Button size="lg" fullWidth onClick={handleAdd}>
-        Add to basket
+      <Button size="lg" fullWidth onClick={handleAdd} disabled={pending}>
+        {pending ? "Adding…" : "Add to basket"}
       </Button>
 
       <AnimatePresence>

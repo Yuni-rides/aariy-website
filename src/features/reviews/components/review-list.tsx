@@ -25,7 +25,7 @@ function ReviewItem({ review }: { review: ProductReview }) {
         </time>
       </div>
       {review.title && <p className="font-medium">{review.title}</p>}
-      <p className="text-sm leading-relaxed text-ink/80">{review.body}</p>
+      {review.body && <p className="text-sm leading-relaxed text-ink/80">{review.body}</p>}
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
         <span className="font-medium text-ink">{review.authorName}</span>
         {review.verifiedPurchase && (
@@ -51,7 +51,17 @@ export function ReviewList({ slug, initial }: { slug: string; initial: ReviewPag
   const [data, setData] = useState(initial);
   const [items, setItems] = useState(initial.items);
   const [pending, startTransition] = useTransition();
+  const [shown, setShown] = useState(initial);
   const { summary } = initial;
+
+  // A review was written, edited or deleted: the server sends a fresh first page, so start over from it.
+  if (shown !== initial) {
+    setShown(initial);
+    setSort("newest");
+    setRating(undefined);
+    setData(initial);
+    setItems(initial.items);
+  }
 
   function load(next: { sort: ReviewSort; rating?: ReviewRating; page: number }) {
     startTransition(async () => {

@@ -10,6 +10,7 @@ export const cacheTags = {
   collections: "collections",
   categories: "categories",
   collection: (slug: string) => `collection:${slug}`,
+  sales: "sales",
   brands: "brands",
   brand: (slug: string) => `brand:${slug}`,
 } as const;

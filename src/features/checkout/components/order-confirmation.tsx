@@ -20,7 +20,7 @@ export function OrderConfirmation({ orderNumber }: { orderNumber?: string }) {
         with tracking once it&apos;s dispatched.
       </p>
       <div className="mt-4 flex flex-wrap justify-center gap-3">
-        {orderNumber && <ButtonLink href={routes.order(orderNumber)}>Track order</ButtonLink>}
+        {orderNumber && <ButtonLink href={routes.trackOrder(orderNumber)}>Track order</ButtonLink>}
         <ButtonLink href={routes.home()} variant="secondary">
           Continue shopping
         </ButtonLink>

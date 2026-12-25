@@ -1,12 +1,30 @@
 import Image from "@/components/ui/image";
 import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
 import { StarIcon } from "@/components/icons";
 import { Breadcrumbs } from "@/components/ui";
 import { routes } from "@/config/routes";
+import { listingFilters } from "@/features/catalog/lib/filters";
 import { cn } from "@/lib/utils";
+import { listProducts } from "@/services";
 import type { Brand } from "@/types";
 
 export type BrandTab = "products" | "collections";
+
+/**
+ * Counts from the same cached request as the unfiltered listing below, so the two numbers always match.
+ * brand.productCount is cached separately and can be older. Runs per request to stay out of the static shell.
+ */
+async function ItemCount({ brandSlug }: { brandSlug: string }) {
+  await connection();
+  const { total } = await listProducts(listingFilters({}, { brand: brandSlug }));
+  return (
+    <span>
+      {total} {total === 1 ? "item" : "items"}
+    </span>
+  );
+}
 
 export function BrandHero({
   brand,
@@ -33,7 +51,7 @@ export function BrandHero({
           { name: brand.name, href: routes.brand(brand.slug) },
         ]}
       />
-      <div className="relative isolate mt-4 overflow-hidden rounded-panel bg-[#272F39] px-5 pb-6 pt-24 text-white md:px-10 md:pb-9 md:pt-40">
+      <div className="relative isolate mt-4 overflow-hidden rounded-panel bg-[#272F39] px-5 pb-6 pt-36 text-white md:px-10 md:pb-9 md:pt-60">
         {brand.banner && (
           <Image
             src={brand.banner.url}
@@ -86,10 +104,9 @@ export function BrandHero({
                   <span aria-hidden>•</span>
                 </>
               )}
-              <span>
-                {brand.productCount}{" "}
-                {brand.productCount === 1 ? "item" : "items"}
-              </span>
+              <Suspense fallback={<span aria-hidden className="h-4 w-14 animate-pulse rounded bg-white/25" />}>
+                <ItemCount brandSlug={brand.slug} />
+              </Suspense>
             </p>
           </div>
         </div>
