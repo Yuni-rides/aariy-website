@@ -1,6 +1,8 @@
 export const routes = {
   home: () => "/",
   collection: (slug: string) => `/collections/${slug}`,
+  /** All products; the list opens newest first. */
+  newIn: () => "/collections/all",
   category: (path: string[]) => `/categories/${path.join("/")}`,
   brands: () => "/brands",
   brand: (slug: string) => `/brands/${slug}`,

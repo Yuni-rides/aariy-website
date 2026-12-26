@@ -14,7 +14,7 @@ export function OrderList({ orders, searched }: { orders: OrderSummary[]; search
       <EmptyState
         title="No orders yet"
         description="When you place an order it will appear here."
-        action={<ButtonLink href={routes.collection("new-in")}>Start shopping</ButtonLink>}
+        action={<ButtonLink href={routes.newIn()}>Start shopping</ButtonLink>}
       />
     );
   }

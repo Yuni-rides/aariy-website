@@ -75,7 +75,7 @@ export function CheckoutForm({ addresses: allAddresses, countries, email, guest 
       <EmptyState
         title="Your basket is empty"
         description="Add something you love before checking out."
-        action={<ButtonLink href={routes.collection("new-in")}>Continue shopping</ButtonLink>}
+        action={<ButtonLink href={routes.newIn()}>Continue shopping</ButtonLink>}
       />
     );
   }

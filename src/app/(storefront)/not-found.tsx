@@ -10,7 +10,7 @@ export default function StorefrontNotFound() {
       <p className="max-w-md text-muted">The page you&apos;re looking for has moved or is no longer available.</p>
       <div className="mt-4 flex gap-3">
         <ButtonLink href={routes.home()}>Go home</ButtonLink>
-        <ButtonLink href={routes.collection("new-in")} variant="secondary">
+        <ButtonLink href={routes.newIn()} variant="secondary">
           Shop New In
         </ButtonLink>
       </div>

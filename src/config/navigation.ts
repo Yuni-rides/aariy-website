@@ -28,8 +28,8 @@ export const footerNav: { title: string; items: NavItem[] }[] = [
   {
     title: "Shop",
     items: [
-      { label: "New In", href: routes.collection("new-in") },
-      { label: "Ready to Wear", href: routes.collection("ready-to-wear") },
+      { label: "New In", href: routes.newIn() },
+      { label: "Ready to Wear", href: routes.collection("everyday-pret-ready-to-wear") },
       { label: "All Brands", href: routes.brands() },
       { label: "Sale", href: routes.sales() },
     ],

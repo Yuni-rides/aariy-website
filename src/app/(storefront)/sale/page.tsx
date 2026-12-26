@@ -24,7 +24,7 @@ async function SaleContent({ searchParams }: { searchParams: PageProps<"/sale">[
         <EmptyState
           title="No sale running right now"
           description="Check back soon for offers from our brands."
-          action={<ButtonLink href={routes.collection("new-in")}>Shop New In</ButtonLink>}
+          action={<ButtonLink href={routes.newIn()}>Shop New In</ButtonLink>}
         />
       </div>
     );
