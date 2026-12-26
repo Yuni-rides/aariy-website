@@ -35,7 +35,7 @@ export function CartView() {
       <EmptyState
         title="Your basket is empty"
         description="Browse new arrivals from our verified brands."
-        action={<ButtonLink href={routes.collection("new-in")}>Shop New In</ButtonLink>}
+        action={<ButtonLink href={routes.newIn()}>Shop New In</ButtonLink>}
       />
     );
   }
