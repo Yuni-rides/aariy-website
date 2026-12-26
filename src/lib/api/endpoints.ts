@@ -28,6 +28,8 @@ export const endpoints = {
    * → product cards. sort: newest | trending | top_rated | price_asc | price_desc.
    */
   storeProducts: "/store/products",
+  /** Live: GET with the storeProducts filters → sizes, colors, categories, sales, price range and top rating with counts. */
+  storeFacets: "/store/products/facets",
   /** Live: GET ?market → product page (variants, size chart, delivery promise), 404 when unavailable. */
   storeProduct: (slug: string) => `/store/products/${slug}`,
   /** Live: GET ?market → { categories, banners, sales, trendingStores, newArrivals, trendingProducts } for the home page. */
