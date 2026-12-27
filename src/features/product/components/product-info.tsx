@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ShieldIcon } from "@/components/icons";
 import { Price } from "@/components/product";
+import Image from "@/components/ui/image";
 import { routes } from "@/config/routes";
 import { RatingStars } from "@/features/reviews";
 import type { Product } from "@/types";
@@ -15,8 +16,17 @@ export function ProductInfo({ product }: { product: Product }) {
       <div className="flex flex-col gap-2">
         <Link
           href={routes.brand(product.brand.slug)}
-          className="flex items-center gap-1.5 text-xs uppercase tracking-[0.2em] text-muted hover:text-accent"
+          className="flex w-fit items-center gap-1.5 text-xs uppercase tracking-[0.2em] text-muted hover:text-accent"
         >
+          {product.brand.logo && (
+            <Image
+              src={product.brand.logo.url}
+              alt=""
+              width={40}
+              height={40}
+              className="mr-1 size-10 shrink-0 rounded-full border border-line bg-white object-cover"
+            />
+          )}
           {product.brand.name}
           {product.brand.verified && <ShieldIcon width={14} height={14} className="text-success" aria-label="Verified" />}
         </Link>
