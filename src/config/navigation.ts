@@ -54,7 +54,7 @@ export const footerNav: { title: string; items: NavItem[] }[] = [
     title: "Legal",
     items: [
       { label: "Terms of Service", href: routes.policy("terms") },
-      { label: "Privacy Policy", href: routes.policy("privacy") },
+      { label: "Privacy Policy (Test)", href: routes.policy("privacy") },
       {
         label: "Prohibited Products",
         href: routes.policy("prohibited-products"),
