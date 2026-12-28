@@ -24,45 +24,6 @@ export const iconNav: { key: IconNavKey; label: string; href: string }[] = [
   { key: "sale", label: "Sale", href: routes.sales() },
 ];
 
-export const footerNav: { title: string; items: NavItem[] }[] = [
-  {
-    title: "Shop",
-    items: [
-      { label: "New In", href: routes.newIn() },
-      { label: "Ready to Wear", href: routes.collection("everyday-pret-ready-to-wear") },
-      { label: "All Brands", href: routes.brands() },
-      { label: "Sale", href: routes.sales() },
-    ],
-  },
-  {
-    title: "Company",
-    items: [
-      { label: "About Us", href: routes.about() },
-      { label: "Become a Seller", href: routes.sellerRegister() },
-    ],
-  },
-  {
-    title: "Help",
-    items: [
-      { label: "Contact Us", href: routes.contact() },
-      { label: "Track Order", href: routes.orders() },
-      { label: "Shipping", href: routes.policy("shipping") },
-      { label: "Returns", href: routes.policy("returns") },
-    ],
-  },
-  {
-    title: "Legal",
-    items: [
-      { label: "Terms of Service", href: routes.policy("terms") },
-      { label: "Privacy Policy (Test)", href: routes.policy("privacy") },
-      {
-        label: "Prohibited Products",
-        href: routes.policy("prohibited-products"),
-      },
-    ],
-  },
-];
-
 /** Phone side menu, under the categories. The bottom bar already has Home, Stores, Basket, Orders and Sale. */
 export const mobileMenuNav: { title: string; items: NavItem[] }[] = [
   {

@@ -40,6 +40,11 @@ export const endpoints = {
   storeSales: "/store/sales",
   /** Live: GET ?market=ALL → one sale; 404 "This sale is not running" when it ended or is off. */
   storeSale: (slug: string) => `/store/sales/${slug}`,
+  /** Live: GET → name, tagline, contact, social links and the footer (text, copyright, link columns). */
+  siteSettings: "/store/site-settings",
+  /** Live: GET ?page&limit → published pages without their text; one page with it, 404 when not published. */
+  sitePages: "/store/pages",
+  sitePage: (slug: string) => `/store/pages/${encodeURIComponent(slug)}`,
   storeLocale: "/store/locale",
   storeMarkets: "/store/markets",
   brandShowcases: "/v1/store/brands/showcases",

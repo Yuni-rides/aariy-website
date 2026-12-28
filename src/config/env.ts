@@ -56,6 +56,13 @@ export const useMockHome = (process.env.HOME_SOURCE ?? env.dataSource) === "mock
  */
 export const useMockCategories = (process.env.CATEGORIES_SOURCE ?? env.dataSource) === "mock";
 
+/**
+ * The footer, contact details and the pages staff write (policies, about, contact, added pages).
+ * Follows the home page; SITE_SOURCE=api or mock sets it on its own.
+ */
+export const useMockSite =
+  (process.env.SITE_SOURCE ?? process.env.HOME_SOURCE ?? env.dataSource) === "mock";
+
 /** Some page lists live API products, so product pages (and their reviews) must read the API too. */
 export const usesLiveProducts =
   !useMockBrands || !useMockCollections || !useMockHome || !useMockCategories;
