@@ -9,3 +9,4 @@ export type * from "./category";
 export type * from "./review";
 export type * from "./home";
 export type * from "./account";
+export type * from "./site";

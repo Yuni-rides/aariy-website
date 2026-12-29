@@ -3,9 +3,18 @@ import { ButtonLink } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { seoPages } from "@/config/seo-pages";
 import { siteConfig } from "@/config/site";
+import { PageArticle } from "@/features/pages";
 import { buildMetadata } from "@/lib/seo";
+import { getSitePage } from "@/services";
 
-export const metadata = buildMetadata(seoPages.about);
+export async function generateMetadata() {
+  const page = await getSitePage("about");
+  return buildMetadata({
+    ...seoPages.about,
+    title: page?.metaTitle || page?.title || seoPages.about.title,
+    description: page?.metaDescription || seoPages.about.description,
+  });
+}
 
 const name = siteConfig.name;
 
@@ -31,7 +40,13 @@ const collage = [
   { src: "/images/E/store-cover.webp", alt: "Sitara Zewar campaign" },
 ];
 
-export default function AboutPage() {
+/** The designed page below shows until staff publish their own About text in the admin panel. */
+export default async function AboutPage() {
+  const page = await getSitePage("about");
+  return page ? <PageArticle page={page} /> : <DesignedAbout />;
+}
+
+function DesignedAbout() {
   return (
     <div className="container-site py-12 md:py-16">
       <section className="grid items-center gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16">

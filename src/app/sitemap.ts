@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
 import { routes } from "@/config/routes";
-import { policies } from "@/features/policies";
 import { flattenCategories } from "@/lib/categories";
 import { absoluteUrl } from "@/lib/seo";
 import {
@@ -8,14 +7,16 @@ import {
   getProductSlugsForBuild,
   listBrands,
   listCollections,
+  listSitePages,
 } from "@/services";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [collections, categories, brands, productSlugs] = await Promise.all([
+  const [collections, categories, brands, productSlugs, pages] = await Promise.all([
     listCollections(),
     getCategoryTree(),
     listBrands(),
     getProductSlugsForBuild(),
+    listSitePages(),
   ]);
 
   return [
@@ -48,10 +49,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly" as const,
       priority: 0.6,
     })),
-    ...policies.map((p) => ({
-      url: absoluteUrl(routes.policy(p.slug)),
-      changeFrequency: "yearly" as const,
-      priority: 0.2,
-    })),
+    // About is always listed above, also while its page is a draft.
+    ...pages
+      .filter((p) => p.path !== routes.about())
+      .map((p) => ({
+        url: absoluteUrl(p.path),
+        lastModified: p.updatedAt,
+        changeFrequency: "yearly" as const,
+        priority: 0.2,
+      })),
   ];
 }
